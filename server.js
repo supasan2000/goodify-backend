@@ -1,0 +1,70 @@
+const express = require("express");
+const session = require("express-session");
+const sequelize = require("./app/configs/database");
+const authRoutes = require("./app/routes/auth.routes");
+const passport = require("./app/configs/passport");
+const cookieParser = require("cookie-parser");
+const cors = require("cors");
+const { setupCronJobs } = require("./app/utils/cronJobs");
+require("dotenv").config();
+
+const PORT = process.env.PORT;
+
+const app = express();
+
+app.get("/privacy-policy", (req, res) => {
+  res.send(`
+    <h1>Privacy Policy</h1>
+    <p>This is the privacy policy page. Here you can find information about data handling and how to request deletion of your data.</p>
+  `);
+});
+
+app.post("/privacy-policy", (req, res) => {
+  console.log("Data deletion request received:", req.body);
+
+  res.status(200).json({
+    message: "Data deletion request received and processed.",
+  });
+});
+
+app.use(cookieParser());
+
+app.use(
+  cors({
+    origin: "http://localhost:3000",
+    credentials: true,
+  })
+);
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET,
+    resave: false, // ไม่บันทึก Session ใหม่ถ้าไม่มีการเปลี่ยนแปลง
+    saveUninitialized: false, // ไม่บันทึก Session ที่ไม่มีข้อมูล
+    cookie: {
+      maxAge: 3600000, // 1hr
+      secure: false, // true HTTPS
+    },
+  })
+);
+
+app.use(passport.initialize());
+
+app.use(express.json());
+
+app.use(authRoutes);
+
+setupCronJobs();
+
+sequelize
+  //.sync({ alter: true })
+  .sync()
+  .then(() => {
+    console.log("Database synced successfully!");
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.log("Error syncing database:", err.message);
+  });
