@@ -2,6 +2,8 @@ const express = require("express");
 const session = require("express-session");
 const sequelize = require("./app/configs/database");
 const authRoutes = require("./app/routes/auth.routes");
+const postRoutes = require("./app/routes/post.routes");
+const userRoutes = require("./app/routes/user.routes");
 const passport = require("./app/configs/passport");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
@@ -53,12 +55,14 @@ app.use(passport.initialize());
 app.use(express.json());
 
 app.use(authRoutes);
+app.use(userRoutes);
+app.use(postRoutes);
 
 setupCronJobs();
 
 sequelize
-  //.sync({ alter: true })
-  .sync()
+  .sync({ alter: true })
+  //.sync()
   .then(() => {
     console.log("Database synced successfully!");
     app.listen(PORT, () => {

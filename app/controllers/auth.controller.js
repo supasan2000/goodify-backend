@@ -324,18 +324,22 @@ exports.googleCallback = async (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    // res.status(200).json({
-    //   message: "Login successful",
-    //   accessToken,
-    //   user: {
-    //     userId: user.userId,
-    //     email: user.email,
-    //     firstName: user.firstName,
-    //     lastName: user.lastName,
-    //     username: user.username,
-    //   },
-    // });
-    res.redirect(`${process.env.FRONTEND_URL}/home?accessToken=${accessToken}`);
+    const userData = {
+      userId: user.userId,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      username: user.username,
+    };
+
+    const queryParams = new URLSearchParams({
+      accessToken,
+      user: JSON.stringify(userData),
+    });
+
+    res.redirect(
+      `${process.env.FRONTEND_URL}/oauth/callback?${queryParams.toString()}`
+    );
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

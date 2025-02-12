@@ -1,0 +1,43 @@
+const { DataTypes } = require("sequelize");
+const sequelize = require("../configs/database");
+
+const ReportedPosts = sequelize.define("ReportedPosts", {
+  reportId: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true,
+  },
+  postId: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: {
+      model: "Posts",
+      key: "postId",
+    },
+  },
+  reportedBy: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: {
+      model: "Users",
+      key: "userId",
+    },
+  },
+  reason: {
+    type: DataTypes.ENUM(
+      "Spam",
+      "Harassment or Hate Speech",
+      "Violence or Harm",
+      "Nudity or Sexual Content",
+      "Misinformation",
+      "Intellectual Property Violation"
+    ),
+    allowNull: false,
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    defaultValue: DataTypes.NOW,
+  },
+});
+
+module.exports = ReportedPosts;

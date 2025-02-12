@@ -53,10 +53,6 @@ const User = sequelize.define("User", {
     allowNull: false,
     defaultValue: "user",
   },
-  // refreshToken: {
-  //   type: DataTypes.STRING,
-  //   allowNull: true,
-  // },
   authProvider: {
     type: DataTypes.ENUM("local", "google", "facebook"),
     allowNull: false,
