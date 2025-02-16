@@ -109,14 +109,33 @@ exports.createPost = async (req, res) => {
 exports.deletePost = async (req, res) => {
   try {
     const { id } = req.params;
-    const post = await Post.findByPk(id);
+    const post = await Post.findByPk(id, {
+      include: [{ model: Media, as: "media" }],
+    });
 
     if (!post) {
       return res.status(404).json({ message: "Post not found" });
     }
 
+    if (post.media && post.media.length > 0) {
+      for (const media of post.media) {
+        if (media.folderPath) {
+          try {
+            await cloudinary.uploader.destroy(media.folderPath);
+          } catch (cloudErr) {
+            console.error("Error deleting image from Cloudinary:", cloudErr);
+          }
+        }
+      }
+    }
+
+    await Media.destroy({ where: { postId: id } });
+
     await post.destroy();
-    res.status(200).json({ message: "Post deleted successfully" });
+
+    res
+      .status(200)
+      .json({ message: "Post and associated media deleted successfully" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -124,10 +143,9 @@ exports.deletePost = async (req, res) => {
 
 exports.updatePost = async (req, res) => {
   try {
-    const { id } = req.params; // Post ID ที่จะแก้ไข
-    const { content, visibility, media } = req.body; // media เป็น array ของ object { mediaUrl, mediaType }
+    const { id } = req.params;
+    const { content, visibility, media } = req.body;
 
-    // ดึงโพสต์พร้อมข้อมูล media ที่เกี่ยวข้อง
     const post = await Post.findByPk(id, {
       include: [{ model: Media, as: "media" }],
     });
@@ -135,25 +153,19 @@ exports.updatePost = async (req, res) => {
       return res.status(404).json({ message: "Post not found" });
     }
 
-    // อัปเดตข้อมูลพื้นฐานของโพสต์
     post.content = content || post.content;
     post.visibility = visibility || post.visibility;
     await post.save();
 
-    // === การอัปเดต media ===
-
-    // 1. รายการ media จาก request ที่เป็น "existing" (ไม่ใช่ Base64)
     const updatedMediaUrls = media
       ? media
           .filter((m) => !m.mediaUrl.startsWith("data:image"))
           .map((m) => m.mediaUrl)
       : [];
 
-    // 2. ลบ media ที่มีอยู่ในฐานข้อมูลแต่ไม่มีในรายการ updatedMediaUrls
     const existingMedia = post.media || [];
     for (const m of existingMedia) {
       if (!updatedMediaUrls.includes(m.mediaUrl)) {
-        // ลบภาพจาก Cloudinary หากมีข้อมูล folderPath
         if (m.folderPath) {
           try {
             await cloudinary.uploader.destroy(m.folderPath);
@@ -165,14 +177,12 @@ exports.updatePost = async (req, res) => {
       }
     }
 
-    // 3. สำหรับ media ใหม่ที่มาจาก request (Base64 string)
     const mediaToAdd = media
       ? media.filter((m) => m.mediaUrl.startsWith("data:image"))
       : [];
     if (mediaToAdd.length > 0) {
       const mediaRecords = [];
       for (const img of mediaToAdd) {
-        // กำหนด folderPath สำหรับการอัปโหลดภาพ
         const folderPath = `users/${post.userId}/posts/${post.postId}`;
         const uploadResponse = await cloudinary.uploader.upload(img.mediaUrl, {
           folder: folderPath,
@@ -189,9 +199,7 @@ exports.updatePost = async (req, res) => {
         await Media.bulkCreate(mediaRecords);
       }
     }
-    // === สิ้นสุดการอัปเดต media ===
 
-    // รีเฟรชข้อมูลโพสต์พร้อม media ใหม่
     const updatedPost = await Post.findByPk(id, {
       include: [{ model: Media, as: "media" }],
     });
@@ -229,11 +237,25 @@ exports.toggleCommenting = async (req, res) => {
       return res.status(404).json({ message: "Post not found" });
     }
 
-    post.isCommentingEnabled = req.body.isCommentingEnabled;
+    console.log(
+      `Before update: Post ${post.postId} isCommentingEnabled = ${post.isCommentingEnabled}`
+    );
+
+    post.isCommentingEnabled = !post.isCommentingEnabled;
     await post.save();
 
-    res.status(200).json({ message: "Commenting status updated", post });
+    console.log(
+      `After update: Post ${post.postId} isCommentingEnabled = ${post.isCommentingEnabled}`
+    );
+
+    res.status(200).json({
+      message: `Commenting ${
+        post.isCommentingEnabled ? "enabled" : "disabled"
+      } successfully`,
+      post,
+    });
   } catch (err) {
+    console.error("Error updating commenting status:", err);
     res.status(500).json({ error: err.message });
   }
 };
