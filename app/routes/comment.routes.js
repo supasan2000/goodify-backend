@@ -1,10 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const commentController = require("../controllers/comment.controller");
+const authenticate = require("../middleware/authenticate");
 
 // สร้างคอมเมนต์
 router.post("/api/posts/:postId/comments", commentController.createComment);
 // ดึงคอมเมนต์ของโพสต์
 router.get("/api/posts/:postId/comments", commentController.getCommentsByPost);
+// comment id
+router.get(
+  "/api/posts/:postId/comments/:commentId",
+  authenticate,
+  commentController.getCommentById
+);
 
 module.exports = router;

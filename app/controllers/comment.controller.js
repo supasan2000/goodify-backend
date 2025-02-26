@@ -1,4 +1,5 @@
 const { Comment, User, CommentMedia } = require("../models");
+const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 
 exports.createComment = async (req, res) => {
@@ -91,5 +92,34 @@ exports.getCommentsByPost = async (req, res) => {
     res.status(200).json(comments);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+};
+
+exports.getCommentById = async (req, res) => {
+  try {
+    const { postId, commentId } = req.params;
+
+    const comment = await Comment.findOne({
+      where: { commentId, postId }, // Ensure comment belongs to the post
+      include: [
+        { model: User, as: "user", attributes: ["firstName", "lastName"] },
+      ],
+    });
+
+    if (!comment) {
+      return res.status(404).json({ message: "Comment not found" });
+    }
+
+    const formattedComment = {
+      ...comment.toJSON(),
+      bookmarkCount: comment.bookmarkedByUsers
+        ? comment.bookmarkedByUsers.length
+        : 0,
+    };
+
+    res.status(200).json(formattedComment);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
   }
 };
