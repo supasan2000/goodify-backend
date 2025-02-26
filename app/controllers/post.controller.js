@@ -3,7 +3,7 @@ const ReportedPosts = require("../models/ReportedPosts");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 //const User = require("../models/User");
-const { Post, User, PostLike } = require("../models");
+const { Post, User, PostLike, Bookmark } = require("../models");
 
 exports.getAllPosts = async (req, res) => {
   try {
@@ -19,12 +19,23 @@ exports.getAllPosts = async (req, res) => {
           as: "user", // ชื่อต้องตรงกับ `as` ที่กำหนดในความสัมพันธ์
           attributes: ["userId", "username", "firstName", "lastName"], // เลือกเฉพาะฟิลด์ที่ต้องการ
         },
+        {
+          model: Bookmark,
+          as: "bookmarkedByUsers",
+          attributes: ["userId"],
+        },
+        { model: PostLike, as: "likesList", attributes: ["userId"] },
       ],
       where: { isHidden: false },
       order: [["createdAt", "DESC"]],
     });
 
-    res.status(200).json(posts);
+    const formattedPosts = posts.map((post) => ({
+      ...post.toJSON(),
+      bookmarkCount: post.bookmarkedByUsers ? post.bookmarkedByUsers.length : 0,
+    }));
+
+    res.status(200).json(formattedPosts);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -40,6 +51,8 @@ exports.getPostById = async (req, res) => {
       include: [
         { model: User, as: "user", attributes: ["firstName", "lastName"] },
         { model: Media, as: "media", attributes: ["mediaUrl", "mediaType"] },
+        { model: Bookmark, as: "bookmarkedByUsers", attributes: ["userId"] },
+        { model: PostLike, as: "likesList", attributes: ["userId"] },
       ],
     });
 
@@ -47,7 +60,12 @@ exports.getPostById = async (req, res) => {
       return res.status(404).json({ message: "Post not found" });
     }
 
-    res.status(200).json(post);
+    const formattedPost = {
+      ...post.toJSON(),
+      bookmarkCount: post.bookmarkedByUsers ? post.bookmarkedByUsers.length : 0,
+    };
+
+    res.status(200).json(formattedPost);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });

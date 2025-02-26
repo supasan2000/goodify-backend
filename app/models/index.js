@@ -5,6 +5,9 @@ const ReportedPosts = require("./ReportedPosts");
 const MutedUsers = require("./MutedUsers");
 const BlockedUsers = require("./BlockedUsers");
 const PostLike = require("./PostLike");
+const Bookmark = require("./Bookmark");
+const Comment = require("./Comment");
+const CommentMedia = require("./CommentMedia");
 
 // User และ Post Relationship
 User.hasMany(Post, { foreignKey: "userId", as: "posts" });
@@ -43,6 +46,25 @@ ReportedPosts.belongsTo(User, { foreignKey: "reportedBy", as: "reporter" });
 Post.hasMany(ReportedPosts, { foreignKey: "postId", as: "reports" });
 ReportedPosts.belongsTo(Post, { foreignKey: "postId", as: "reportedPost" });
 
+// ✅ ความสัมพันธ์ User กับ Bookmark (ผู้ใช้สามารถ Bookmark โพสต์หลายโพสต์)
+User.hasMany(Bookmark, { foreignKey: "userId", as: "bookmarks" });
+Bookmark.belongsTo(User, { foreignKey: "userId", as: "bookmarkedByUser" });
+
+// ✅ ความสัมพันธ์ Post กับ Bookmark (โพสต์สามารถถูก Bookmark ได้หลายครั้ง)
+Post.hasMany(Bookmark, { foreignKey: "postId", as: "bookmarkedByUsers" });
+Bookmark.belongsTo(Post, { foreignKey: "postId", as: "post" });
+
+// Post กับ Comment
+Post.hasMany(Comment, { foreignKey: "postId", as: "comments" });
+Comment.belongsTo(Post, { foreignKey: "postId", as: "post" });
+// User กับ Comment
+User.hasMany(Comment, { foreignKey: "userId", as: "comments" });
+Comment.belongsTo(User, { foreignKey: "userId", as: "user" });
+
+// Relationship for Comment Media
+Comment.hasMany(CommentMedia, { foreignKey: "commentId", as: "media" });
+CommentMedia.belongsTo(Comment, { foreignKey: "commentId", as: "comment" });
+
 module.exports = {
   sequelize,
   User,
@@ -51,4 +73,7 @@ module.exports = {
   MutedUsers,
   BlockedUsers,
   PostLike,
+  Bookmark,
+  Comment,
+  CommentMedia,
 };

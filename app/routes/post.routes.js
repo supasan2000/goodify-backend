@@ -8,7 +8,7 @@ const verifyToken = require("../middleware/verifyToken");
 router.get("/api/posts", postController.getAllPosts);
 
 // ✅ GET 1 post (ต้องใช้ verifyToken ถ้าต้องการให้เข้าถึงได้เฉพาะผู้ใช้ที่ล็อกอิน)
-router.get("/api/posts/:postId", verifyToken, postController.getPostById);
+router.get("/api/posts/:postId", authenticate, postController.getPostById);
 
 // ✅ POST create a new post (ต้องใช้ authenticate เพื่อให้เฉพาะผู้ใช้ที่ล็อกอินสร้างโพสต์ได้)
 router.post("/api/posts", authenticate, postController.createPost);
