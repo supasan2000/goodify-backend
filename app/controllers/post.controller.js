@@ -3,7 +3,7 @@ const ReportedPosts = require("../models/ReportedPosts");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 //const User = require("../models/User");
-const { Post, User, PostLike, Bookmark } = require("../models");
+const { Post, User, PostLike, Bookmark, Comment } = require("../models");
 
 exports.getAllPosts = async (req, res) => {
   try {
@@ -25,6 +25,11 @@ exports.getAllPosts = async (req, res) => {
           attributes: ["userId"],
         },
         { model: PostLike, as: "likesList", attributes: ["userId"] },
+        {
+          model: Comment,
+          as: "comments",
+          attributes: ["commentId"],
+        },
       ],
       where: { isHidden: false },
       order: [["createdAt", "DESC"]],
@@ -33,6 +38,7 @@ exports.getAllPosts = async (req, res) => {
     const formattedPosts = posts.map((post) => ({
       ...post.toJSON(),
       bookmarkCount: post.bookmarkedByUsers ? post.bookmarkedByUsers.length : 0,
+      commentCount: post.comments ? post.comments.length : 0,
     }));
 
     res.status(200).json(formattedPosts);
@@ -53,6 +59,11 @@ exports.getPostById = async (req, res) => {
         { model: Media, as: "media", attributes: ["mediaUrl", "mediaType"] },
         { model: Bookmark, as: "bookmarkedByUsers", attributes: ["userId"] },
         { model: PostLike, as: "likesList", attributes: ["userId"] },
+        {
+          model: Comment,
+          as: "comments",
+          attributes: ["commentId"],
+        },
       ],
     });
 
@@ -63,6 +74,7 @@ exports.getPostById = async (req, res) => {
     const formattedPost = {
       ...post.toJSON(),
       bookmarkCount: post.bookmarkedByUsers ? post.bookmarkedByUsers.length : 0,
+      commentCount: post.comments ? post.comments.length : 0,
     };
 
     res.status(200).json(formattedPost);

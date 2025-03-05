@@ -14,4 +14,13 @@ router.get(
   commentController.getCommentById
 );
 
+router.post(
+  "/api/posts/:postId/comments/:commentId/like",
+  commentController.toggleCommentLike
+);
+
+router.post("/api/comments/:commentId/replies", commentController.createReply);
+
+router.get("/api/comments/:commentId/replies", commentController.fetchReplies);
+
 module.exports = router;

@@ -1,4 +1,4 @@
-const { Comment, User, CommentMedia } = require("../models");
+const { Comment, User, CommentMedia, CommentLike } = require("../models");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 
@@ -12,6 +12,8 @@ exports.createComment = async (req, res) => {
 
     // สร้าง comment ใหม่
     const comment = await Comment.create({ postId, userId, content });
+
+    const commentCount = await Comment.count({ where: { postId } });
 
     // ถ้ามี media ส่งเข้ามา
     if (media && media.length > 0) {
@@ -68,7 +70,7 @@ exports.createComment = async (req, res) => {
       ],
     });
 
-    res.status(201).json(fullComment);
+    res.status(201).json({ fullComment, commentCount });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -86,6 +88,12 @@ exports.getCommentsByPost = async (req, res) => {
           as: "user",
           attributes: ["userId", "firstName", "lastName", "profilePic"],
         },
+        {
+          model: CommentMedia,
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+        { model: CommentLike, as: "likesList", attributes: ["userId"] },
       ],
       order: [["createdAt", "ASC"]],
     });
@@ -121,5 +129,150 @@ exports.getCommentById = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
+  }
+};
+
+exports.toggleCommentLike = async (req, res) => {
+  try {
+    const { commentId } = req.params;
+    const { userId } = req.body;
+
+    // ค้นหาว่ามี like อยู่หรือไม่
+    const existingLike = await CommentLike.findOne({
+      where: { commentId, userId },
+    });
+
+    // ค้นหาคอมเมนต์ที่ต้องการอัปเดต
+    let comment = await Comment.findByPk(commentId);
+    if (!comment) {
+      return res.status(404).json({ message: "Comment not found" });
+    }
+
+    if (existingLike) {
+      // ถ้ามีอยู่แล้วให้ยกเลิกไลค์
+      await existingLike.destroy();
+      comment.likeCount = Math.max((comment.likeCount || 1) - 1, 0);
+      await comment.save();
+      return res.status(200).json({
+        message: "Comment unliked",
+        commentId,
+        isLiked: false,
+        likeCount: comment.likeCount,
+      });
+    } else {
+      // ถ้ายังไม่มีให้สร้างไลค์ใหม่
+      await CommentLike.create({ commentId, userId });
+      comment.likeCount = (comment.likeCount || 0) + 1;
+      await comment.save();
+      return res.status(201).json({
+        message: "Comment liked",
+        commentId,
+        isLiked: true,
+        likeCount: comment.likeCount,
+      });
+    }
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+exports.createReply = async (req, res) => {
+  try {
+    const { postId, parentCommentId, userId, content, media } = req.body;
+
+    if (!content)
+      return res.status(400).json({ message: "Content is required" });
+
+    // ✅ ตรวจสอบว่าคอมเมนต์แม่มีอยู่จริง
+    const parentComment = await Comment.findByPk(parentCommentId);
+    if (!parentComment) {
+      return res.status(404).json({ message: "Parent comment not found" });
+    }
+
+    // ✅ สร้าง reply
+    const reply = await Comment.create({
+      postId,
+      userId,
+      content,
+      parentCommentId,
+    });
+
+    let uploadedMedia = [];
+
+    // ✅ ถ้ามีรูปภาพ ให้ทำการอัปโหลดไปที่ Cloudinary
+    if (media && media.length > 0) {
+      const mediaUrls = [];
+      for (const img of media) {
+        if (img.mediaUrl.startsWith("data:image")) {
+          const folderPath = `users/${userId}/comments/${reply.commentId}`;
+          const uploadResponse = await cloudinary.uploader.upload(
+            img.mediaUrl,
+            {
+              folder: folderPath,
+              resource_type: "auto",
+            }
+          );
+
+          mediaUrls.push({
+            commentId: reply.commentId,
+            mediaUrl: uploadResponse.secure_url,
+            folderPath: uploadResponse.public_id,
+            mediaType: img.mediaType,
+          });
+        }
+      }
+
+      if (mediaUrls.length > 0) {
+        uploadedMedia = await CommentMedia.bulkCreate(mediaUrls);
+      }
+    }
+
+    // ✅ ดึงข้อมูล reply พร้อม user และ media
+    const fullReply = await Comment.findOne({
+      where: { commentId: reply.commentId },
+      include: [
+        {
+          model: User,
+          as: "user",
+          attributes: ["userId", "firstName", "lastName", "profilePic"],
+        },
+        {
+          model: CommentMedia,
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+      ],
+    });
+
+    res.status(201).json(fullReply);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+exports.fetchReplies = async (req, res) => {
+  try {
+    const { commentId } = req.params;
+
+    const replies = await Comment.findAll({
+      where: { parentCommentId: commentId },
+      include: [
+        {
+          model: User,
+          as: "user",
+          attributes: ["userId", "firstName", "lastName", "profilePic"],
+        },
+        {
+          model: CommentMedia,
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+      ],
+      order: [["createdAt", "ASC"]],
+    });
+
+    res.status(200).json(replies);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 };

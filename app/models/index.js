@@ -8,6 +8,7 @@ const PostLike = require("./PostLike");
 const Bookmark = require("./Bookmark");
 const Comment = require("./Comment");
 const CommentMedia = require("./CommentMedia");
+const CommentLike = require("./CommentLike");
 
 // User และ Post Relationship
 User.hasMany(Post, { foreignKey: "userId", as: "posts" });
@@ -65,6 +66,19 @@ Comment.belongsTo(User, { foreignKey: "userId", as: "user" });
 Comment.hasMany(CommentMedia, { foreignKey: "commentId", as: "media" });
 CommentMedia.belongsTo(Comment, { foreignKey: "commentId", as: "comment" });
 
+Comment.hasMany(CommentLike, { foreignKey: "commentId", as: "likesList" });
+CommentLike.belongsTo(Comment, { foreignKey: "commentId", as: "comment" });
+
+User.hasMany(CommentLike, { foreignKey: "userId", as: "commentLikes" });
+CommentLike.belongsTo(User, { foreignKey: "userId", as: "user" });
+
+// ✅ สร้างความสัมพันธ์แบบ Self-referencing
+Comment.hasMany(Comment, { foreignKey: "parentCommentId", as: "replies" });
+Comment.belongsTo(Comment, {
+  foreignKey: "parentCommentId",
+  as: "parentComment",
+});
+
 module.exports = {
   sequelize,
   User,
@@ -76,4 +90,5 @@ module.exports = {
   Bookmark,
   Comment,
   CommentMedia,
+  CommentLike,
 };
