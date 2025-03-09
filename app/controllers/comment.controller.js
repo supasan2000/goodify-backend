@@ -94,10 +94,23 @@ exports.getCommentsByPost = async (req, res) => {
           attributes: ["mediaUrl", "mediaType"],
         },
         { model: CommentLike, as: "likesList", attributes: ["userId"] },
+        {
+          model: Comment,
+          as: "replies",
+          attributes: ["commentId"],
+        },
       ],
       order: [["createdAt", "ASC"]],
     });
-    res.status(200).json(comments);
+
+    const formattedComments = comments.map((comment) => ({
+      ...comment.toJSON(),
+      commentsCount: comment.replies.length, // ✅ นับจำนวน replies
+      bookmarksCount: comment.bookmarksCount || 0, // ✅ จำนวนบุ๊กมาร์ก
+      likeCount: comment.likesList.length, // ✅ จำนวนไลค์
+    }));
+
+    res.status(200).json(formattedComments);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -110,7 +123,26 @@ exports.getCommentById = async (req, res) => {
     const comment = await Comment.findOne({
       where: { commentId, postId }, // Ensure comment belongs to the post
       include: [
-        { model: User, as: "user", attributes: ["firstName", "lastName"] },
+        {
+          model: User,
+          as: "user",
+          attributes: ["userId", "firstName", "lastName", "profilePic"],
+        },
+        {
+          model: CommentMedia, // ✅ เพิ่มส่วนที่ดึงข้อมูล media ของคอมเมนต์
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+        {
+          model: CommentLike, // ✅ ดึงข้อมูล likesList ของคอมเมนต์
+          as: "likesList",
+          attributes: ["userId"], // เอาเฉพาะ userId ที่กดไลค์
+        },
+        {
+          model: Comment, // ✅ ดึง reply ทั้งหมด
+          as: "replies",
+          attributes: ["commentId"],
+        },
       ],
     });
 
@@ -120,6 +152,7 @@ exports.getCommentById = async (req, res) => {
 
     const formattedComment = {
       ...comment.toJSON(),
+      commentsCount: comment.replies.length,
       bookmarkCount: comment.bookmarkedByUsers
         ? comment.bookmarkedByUsers.length
         : 0,
@@ -267,11 +300,26 @@ exports.fetchReplies = async (req, res) => {
           as: "media",
           attributes: ["mediaUrl", "mediaType"],
         },
+        {
+          model: CommentLike,
+          as: "likesList",
+          attributes: ["userId"],
+        },
+        {
+          model: Comment,
+          as: "replies",
+          attributes: ["commentId"],
+        },
       ],
       order: [["createdAt", "ASC"]],
     });
 
-    res.status(200).json(replies);
+    const formattedReplies = replies.map((reply) => ({
+      ...reply.toJSON(),
+      commentsCount: reply.replies ? reply.replies.length : 0,
+    }));
+
+    res.status(200).json(formattedReplies);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

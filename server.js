@@ -66,7 +66,7 @@ setupCronJobs();
 
 sequelize
   //.sync({ force: true })
-  // .sync({ alter: true })
+  //.sync({ alter: true })
   .sync()
   .then(() => {
     console.log("Database synced successfully!");
