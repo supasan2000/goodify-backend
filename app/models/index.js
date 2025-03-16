@@ -5,10 +5,15 @@ const ReportedPosts = require("./ReportedPosts");
 const MutedUsers = require("./MutedUsers");
 const BlockedUsers = require("./BlockedUsers");
 const PostLike = require("./PostLike");
-const Bookmark = require("./Bookmark");
+const Bookmark = require("./PostBookmark");
 const Comment = require("./Comment");
 const CommentMedia = require("./CommentMedia");
 const CommentLike = require("./CommentLike");
+const UserProfile = require("./UserProfile");
+const Follow = require("./Follow");
+const Share = require("./PostShare");
+const CommentShare = require("./CommentShare");
+const CommentBookmark = require("./CommentBookmark");
 
 // User และ Post Relationship
 User.hasMany(Post, { foreignKey: "userId", as: "posts" });
@@ -79,10 +84,71 @@ Comment.belongsTo(Comment, {
   as: "parentComment",
 });
 
+// ความสัมพันธ์ระหว่าง User และ UserProfile (One-to-One)
+User.hasOne(UserProfile, { foreignKey: "userId", as: "profile" });
+UserProfile.belongsTo(User, { foreignKey: "userId", as: "user" });
+
+// ✅ ความสัมพันธ์ Follow (User สามารถติดตามกันได้)
+User.hasMany(Follow, { foreignKey: "followerId", as: "followingList" });
+User.hasMany(Follow, { foreignKey: "followingId", as: "followersList" });
+Follow.belongsTo(User, { foreignKey: "followerId", as: "follower" });
+Follow.belongsTo(User, { foreignKey: "followingId", as: "following" });
+
+// ความสัมพันธ์ของ Share
+User.hasMany(Share, { foreignKey: "userId", as: "shares" });
+Share.belongsTo(User, { foreignKey: "userId", as: "sharer" });
+
+Post.hasMany(Share, { foreignKey: "postId", as: "shares" });
+Share.belongsTo(Post, { foreignKey: "postId", as: "sharedPost" });
+
+Comment.hasMany(Share, { foreignKey: "commentId", as: "shares" });
+Share.belongsTo(Comment, { foreignKey: "commentId", as: "sharedComment" });
+
+User.hasMany(Share, { foreignKey: "originalUserId", as: "originalShares" });
+Share.belongsTo(User, { foreignKey: "originalUserId", as: "originalAuthor" });
+
+// ✅ CommentShare ความสัมพันธ์
+User.hasMany(CommentShare, { foreignKey: "userId", as: "commentShares" });
+CommentShare.belongsTo(User, { foreignKey: "userId", as: "sharer" });
+
+Comment.hasMany(CommentShare, { foreignKey: "commentId", as: "commentShares" });
+CommentShare.belongsTo(Comment, {
+  foreignKey: "commentId",
+  as: "sharedComment",
+});
+
+User.hasMany(CommentShare, {
+  foreignKey: "originalUserId",
+  as: "originalCommentShares",
+});
+CommentShare.belongsTo(User, {
+  foreignKey: "originalUserId",
+  as: "originalAuthorComment",
+});
+
+// User กับ CommentBookmark: ผู้ใช้สามารถ bookmark คอมเมนต์ได้หลายรายการ
+User.hasMany(CommentBookmark, { foreignKey: "userId", as: "commentBookmarks" });
+CommentBookmark.belongsTo(User, {
+  foreignKey: "userId",
+  as: "bookmarkedByUser",
+});
+
+// Comment กับ CommentBookmark: คอมเมนต์สามารถถูก bookmark โดยผู้ใช้หลายคนได้
+Comment.hasMany(CommentBookmark, {
+  foreignKey: "commentId",
+  as: "commentBookmarks",
+});
+CommentBookmark.belongsTo(Comment, {
+  foreignKey: "commentId",
+  as: "bookmarkedComment",
+});
+
 module.exports = {
   sequelize,
   User,
   Post,
+  Follow,
+  Share,
   ReportedPosts,
   MutedUsers,
   BlockedUsers,
@@ -91,4 +157,7 @@ module.exports = {
   Comment,
   CommentMedia,
   CommentLike,
+  CommentShare,
+  UserProfile,
+  CommentBookmark,
 };

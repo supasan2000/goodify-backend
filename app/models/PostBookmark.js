@@ -23,7 +23,7 @@ const Bookmark = sequelize.define(
     },
   },
   {
-    tableName: "Bookmarks",
+    tableName: "PostBookmarks",
     timestamps: false,
   }
 );

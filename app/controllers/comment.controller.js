@@ -1,4 +1,13 @@
-const { Comment, User, CommentMedia, CommentLike } = require("../models");
+const {
+  Comment,
+  User,
+  CommentMedia,
+  CommentLike,
+  UserProfile,
+  Share,
+  Post,
+  CommentShare,
+} = require("../models");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 
@@ -60,7 +69,14 @@ exports.createComment = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["userId", "firstName", "lastName", "profilePic"],
+          attributes: ["userId", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
         },
         {
           model: CommentMedia,
@@ -86,7 +102,14 @@ exports.getCommentsByPost = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["userId", "firstName", "lastName", "profilePic"],
+          attributes: ["userId", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
         },
         {
           model: CommentMedia,
@@ -99,6 +122,11 @@ exports.getCommentsByPost = async (req, res) => {
           as: "replies",
           attributes: ["commentId"],
         },
+        {
+          model: CommentShare,
+          as: "commentShares",
+          attributes: ["userId"],
+        },
       ],
       order: [["createdAt", "ASC"]],
     });
@@ -108,6 +136,7 @@ exports.getCommentsByPost = async (req, res) => {
       commentsCount: comment.replies.length, // ✅ นับจำนวน replies
       bookmarksCount: comment.bookmarksCount || 0, // ✅ จำนวนบุ๊กมาร์ก
       likeCount: comment.likesList.length, // ✅ จำนวนไลค์
+      shareCount: comment.commentShares ? comment.commentShares.length : 0,
     }));
 
     res.status(200).json(formattedComments);
@@ -126,7 +155,14 @@ exports.getCommentById = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["userId", "firstName", "lastName", "profilePic"],
+          attributes: ["userId", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
         },
         {
           model: CommentMedia, // ✅ เพิ่มส่วนที่ดึงข้อมูล media ของคอมเมนต์
@@ -267,7 +303,14 @@ exports.createReply = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["userId", "firstName", "lastName", "profilePic"],
+          attributes: ["userId", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
         },
         {
           model: CommentMedia,
@@ -293,7 +336,14 @@ exports.fetchReplies = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["userId", "firstName", "lastName", "profilePic"],
+          attributes: ["userId", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
         },
         {
           model: CommentMedia,

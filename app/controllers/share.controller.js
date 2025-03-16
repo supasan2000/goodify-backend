@@ -1,0 +1,101 @@
+const { Share, User, Post, Comment, CommentShare } = require("../models");
+
+// ✅ Toggle แชร์ (Post)
+exports.toggleShare = async (req, res) => {
+  try {
+    const { userId, postId } = req.body;
+
+    // ✅ ดึง originalUserId ของโพสต์ต้นฉบับก่อน
+    const originalPost = await Post.findOne({ where: { postId } });
+    if (!originalPost) {
+      return res.status(404).json({ error: "Post not found" });
+    }
+
+    let existingShare = await Share.findOne({ where: { userId, postId } });
+
+    if (existingShare) {
+      await existingShare.destroy();
+      const shareCount = await Share.count({ where: { postId } });
+      return res.status(200).json({
+        message: "Unshared",
+        isShared: false,
+        postId,
+        shareCount,
+      });
+    } else {
+      await Share.create({
+        userId,
+        postId,
+        originalUserId: originalPost.userId, // ✅ เพิ่มค่า originalUserId ให้ไม่เป็น null
+      });
+
+      const shareCount = await Share.count({ where: { postId } });
+      return res.status(201).json({
+        message: "Shared",
+        isShared: true,
+        postId,
+        shareCount,
+      });
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ✅ ดึงสถานะการแชร์และจำนวนแชร์
+exports.getShareStatus = async (req, res) => {
+  try {
+    const { userId, postId } = req.query;
+
+    const totalShares = await Share.count({ where: { postId } });
+    const isShared = await Share.findOne({ where: { userId, postId } });
+
+    res.status(200).json({ totalShares, isShared: !!isShared });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.toggleCommentShare = async (req, res) => {
+  try {
+    const { userId, commentId } = req.body;
+
+    const originalComment = await Comment.findOne({ where: { commentId } });
+    if (!originalComment) {
+      return res.status(404).json({ error: "Comment not found" });
+    }
+
+    let existingShare = await CommentShare.findOne({
+      where: { userId, commentId },
+    });
+
+    if (existingShare) {
+      await existingShare.destroy();
+    } else {
+      await CommentShare.create({
+        userId,
+        commentId,
+        originalUserId: originalComment.userId,
+      });
+    }
+
+    // ✅ นับจำนวนแชร์ใหม่
+    const shareCount = await CommentShare.count({ where: { commentId } });
+
+    // ✅ ดึงรายการแชร์ใหม่ (เพื่ออัปเดต Redux)
+    const updatedShares = await CommentShare.findAll({
+      where: { commentId },
+      attributes: ["userId"],
+    });
+
+    return res.status(200).json({
+      message: existingShare ? "Unshared" : "Shared",
+      isShared: !existingShare,
+      commentId,
+      shareCount,
+      commentShares: updatedShares, // ✅ ส่งค่า `commentShares` กลับไปให้ Redux
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};

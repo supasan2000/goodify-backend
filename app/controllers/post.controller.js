@@ -3,7 +3,15 @@ const ReportedPosts = require("../models/ReportedPosts");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 //const User = require("../models/User");
-const { Post, User, PostLike, Bookmark, Comment } = require("../models");
+const {
+  Post,
+  User,
+  PostLike,
+  Bookmark,
+  Comment,
+  Share,
+  UserProfile,
+} = require("../models");
 
 exports.getAllPosts = async (req, res) => {
   try {
@@ -16,8 +24,15 @@ exports.getAllPosts = async (req, res) => {
         },
         {
           model: User,
-          as: "user", // ชื่อต้องตรงกับ `as` ที่กำหนดในความสัมพันธ์
-          attributes: ["userId", "username", "firstName", "lastName"], // เลือกเฉพาะฟิลด์ที่ต้องการ
+          as: "user",
+          attributes: ["userId", "username", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
         },
         {
           model: Bookmark,
@@ -30,6 +45,11 @@ exports.getAllPosts = async (req, res) => {
           as: "comments",
           attributes: ["commentId"],
         },
+        {
+          model: Share,
+          as: "shares",
+          attributes: ["userId"],
+        },
       ],
       where: { isHidden: false },
       order: [["createdAt", "DESC"]],
@@ -39,6 +59,7 @@ exports.getAllPosts = async (req, res) => {
       ...post.toJSON(),
       bookmarkCount: post.bookmarkedByUsers ? post.bookmarkedByUsers.length : 0,
       commentCount: post.comments ? post.comments.length : 0,
+      shareCount: post.shares ? post.shares.length : 0,
     }));
 
     res.status(200).json(formattedPosts);
@@ -55,7 +76,18 @@ exports.getPostById = async (req, res) => {
     const post = await Post.findOne({
       where: { postId },
       include: [
-        { model: User, as: "user", attributes: ["firstName", "lastName"] },
+        {
+          model: User,
+          as: "user",
+          attributes: ["firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
+        },
         { model: Media, as: "media", attributes: ["mediaUrl", "mediaType"] },
         { model: Bookmark, as: "bookmarkedByUsers", attributes: ["userId"] },
         { model: PostLike, as: "likesList", attributes: ["userId"] },
@@ -63,6 +95,11 @@ exports.getPostById = async (req, res) => {
           model: Comment,
           as: "comments",
           attributes: ["commentId"],
+        },
+        {
+          model: Share,
+          as: "shares",
+          attributes: ["userId"],
         },
       ],
     });
@@ -75,6 +112,7 @@ exports.getPostById = async (req, res) => {
       ...post.toJSON(),
       bookmarkCount: post.bookmarkedByUsers ? post.bookmarkedByUsers.length : 0,
       commentCount: post.comments ? post.comments.length : 0,
+      shareCount: post.shares ? post.shares.length : 0,
     };
 
     res.status(200).json(formattedPost);
@@ -349,5 +387,54 @@ exports.likePost = async (req, res) => {
     }
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+};
+
+exports.getPostsByUserId = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const posts = await Post.findAll({
+      where: { userId },
+      include: [
+        {
+          model: Media,
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+        {
+          model: User,
+          as: "user",
+          attributes: ["userId", "username", "firstName", "lastName"],
+        },
+        {
+          model: Bookmark,
+          as: "bookmarkedByUsers",
+          attributes: ["userId"],
+        },
+        {
+          model: PostLike,
+          as: "likesList",
+          attributes: ["userId"],
+        },
+        {
+          model: Comment,
+          as: "comments",
+          attributes: ["commentId"],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    const formattedPosts = posts.map((post) => ({
+      ...post.toJSON(),
+      bookmarkCount: post.bookmarkedByUsers.length || 0,
+      commentCount: post.comments.length || 0,
+    }));
+
+    res.status(200).json(formattedPosts);
+  } catch (err) {
+    console.error("Error fetching user posts:", err);
+    res.status(500).json({ error: err.message });
   }
 };

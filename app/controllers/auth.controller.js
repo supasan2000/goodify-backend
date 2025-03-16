@@ -6,6 +6,7 @@ require("dotenv").config();
 const ResetPasswordRequest = require("../models/ResetPasswordRequest");
 const sendEmail = require("../utils/emailService");
 const UserSession = require("../models/UserSession");
+const UserProfile = require("../models/UserProfile");
 
 exports.register = async (req, res) => {
   try {
@@ -28,6 +29,34 @@ exports.register = async (req, res) => {
 
     const verificationToken = crypto.randomBytes(32).toString("hex");
 
+    const defaultProfilePics = [
+      "/images/profiles/profile1.png",
+      "/images/profiles/profile2.png",
+      "/images/profiles/profile3.png",
+      "/images/profiles/profile4.png",
+      "/images/profiles/profile5.png",
+      "/images/profiles/profile6.png",
+      "/images/profiles/profile7.png",
+      "/images/profiles/profile8.png",
+      "/images/profiles/profile9.png",
+      "/images/profiles/profile10.png",
+      "/images/profiles/profile11.png",
+      "/images/profiles/profile12.png",
+    ];
+    const randomProfilePic =
+      defaultProfilePics[Math.floor(Math.random() * defaultProfilePics.length)];
+
+    const backgroundImages = [
+      "/images/covers/Cover-blue.png",
+      "/images/covers/Cover-green.png",
+      "/images/covers/Cover-orange.png",
+      "/images/covers/Cover-pink.png",
+      "/images/covers/Cover-purple.png",
+      "/images/covers/Cover-yellow.png",
+    ];
+    const randomBackground =
+      backgroundImages[Math.floor(Math.random() * backgroundImages.length)];
+
     const newUser = await User.create({
       firstName,
       lastName,
@@ -37,6 +66,14 @@ exports.register = async (req, res) => {
       dateOfBirth,
       gender,
       verificationToken,
+    });
+
+    await UserProfile.create({
+      userId: newUser.userId,
+      bio: "",
+      backgroundImage: "",
+      profilePic: randomProfilePic,
+      backgroundImage: randomBackground,
     });
 
     const verificationLink = `${process.env.FRONTEND_URL}/register/verify?token=${verificationToken}`;
