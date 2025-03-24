@@ -5,6 +5,7 @@ const {
   MutedUsers,
   Follow,
 } = require("../models");
+const bcrypt = require("bcrypt");
 
 exports.getUserProfile = async (req, res) => {
   try {
@@ -22,11 +23,15 @@ exports.getUserProfile = async (req, res) => {
           model: Follow,
           as: "followersList",
           attributes: ["followerId"],
+          where: { isApproved: true }, // ✅ เพิ่มตรงนี้
+          required: false, // ✅ ป้องกัน error ถ้าไม่มี followers
         },
         {
           model: Follow,
           as: "followingList",
           attributes: ["followingId"],
+          where: { isApproved: true }, // ✅ เพิ่มตรงนี้
+          required: false, // ✅ ป้องกัน error ถ้าไม่มี followers
         },
         {
           model: BlockedUsers,
@@ -67,6 +72,11 @@ exports.getUserProfile = async (req, res) => {
       mutedUsers: user.mutedUsers?.map((m) => m.mutedUserId) || [],
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
+      dateOfBirth: user.dateOfBirth
+        ? user.dateOfBirth.toISOString().split("T")[0]
+        : "",
+      gender: user.gender || "",
+      email: user.email,
     };
 
     res.status(200).json(formattedProfile);
@@ -75,21 +85,107 @@ exports.getUserProfile = async (req, res) => {
   }
 };
 
-exports.updateUserProfile = async (req, res) => {
+exports.updatePersonalInformation = async (req, res) => {
   try {
     const { userId } = req.params;
-    const { bio, profilePic, backgroundImage, isPrivate } = req.body;
+    const {
+      username,
+      email,
+      firstName,
+      lastName,
+      dateOfBirth,
+      gender,
+      profilePic,
+      backgroundImage,
+    } = req.body;
 
-    let profile = await UserProfile.findOne({ where: { userId } });
+    // ค้นหา User
+    const user = await User.findOne({ where: { userId } });
 
-    if (!profile) {
-      return res.status(404).json({ message: "Profile not found" });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
     }
 
-    await profile.update({ bio, profilePic, backgroundImage, isPrivate });
+    // Update เฉพาะข้อมูลที่เกี่ยวข้องในโมเดล User
+    await user.update({
+      username,
+      email,
+      firstName,
+      lastName,
+      dateOfBirth,
+      gender,
+    });
 
-    res.status(200).json({ message: "Profile updated successfully", profile });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+    // ค้นหา UserProfile
+    const userProfile = await UserProfile.findOne({ where: { userId } });
+
+    // Update เฉพาะข้อมูลที่เกี่ยวข้องในโมเดล UserProfile
+    if (userProfile) {
+      await userProfile.update({
+        profilePic,
+        backgroundImage,
+      });
+    }
+
+    res
+      .status(200)
+      .json({ message: "Personal Information updated successfully." });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.changePassword = async (req, res) => {
+  try {
+    // สมมติว่าใช้ middleware authentication ที่แนบข้อมูลผู้ใช้ไว้ใน req.user
+    const userId = req.user.userId;
+    const { currentPassword, newPassword } = req.body;
+
+    // ค้นหาผู้ใช้ในฐานข้อมูล
+    const user = await User.findOne({ where: { userId } });
+    if (!user) {
+      return res.status(404).json({ message: "User not found." });
+    }
+
+    // ตรวจสอบ current password ว่าตรงกับในฐานข้อมูลหรือไม่
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res
+        .status(400)
+        .json({ message: "Current password is incorrect." });
+    }
+
+    // เข้ารหัส new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    // อัปเดตรหัสผ่านในฐานข้อมูล
+    await User.update({ password: hashedPassword }, { where: { userId } });
+
+    res.status(200).json({ message: "Password changed successfully." });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.updatePrivacy = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { isPrivate } = req.body; // true หรือ false
+
+    // หา user ในฐานข้อมูล
+    const user = await UserProfile.findOne({ where: { userId } });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // อัปเดตค่า isPrivate
+    user.isPrivate = isPrivate;
+    await user.save();
+
+    return res
+      .status(200)
+      .json({ message: "Privacy setting updated", isPrivate: user.isPrivate });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: err.message });
   }
 };

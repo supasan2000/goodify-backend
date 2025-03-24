@@ -14,6 +14,8 @@ const Follow = require("./Follow");
 const Share = require("./PostShare");
 const CommentShare = require("./CommentShare");
 const CommentBookmark = require("./CommentBookmark");
+const Notification = require("./Notification");
+const FcmToken = require("./FcmToken");
 
 // User และ Post Relationship
 User.hasMany(Post, { foreignKey: "userId", as: "posts" });
@@ -143,6 +145,32 @@ CommentBookmark.belongsTo(Comment, {
   as: "bookmarkedComment",
 });
 
+// 🔁 ความสัมพันธ์ Notification กับ User (sender, receiver)
+User.hasMany(Notification, { foreignKey: "senderId", as: "sentNotifications" });
+User.hasMany(Notification, {
+  foreignKey: "receiverId",
+  as: "receivedNotifications",
+});
+Notification.belongsTo(User, { foreignKey: "senderId", as: "sender" });
+Notification.belongsTo(User, { foreignKey: "receiverId", as: "receiver" });
+
+// 🔁 ความสัมพันธ์กับ Post (optional)
+Post.hasMany(Notification, {
+  foreignKey: "postId",
+  as: "relatedNotifications",
+});
+Notification.belongsTo(Post, { foreignKey: "postId", as: "post" });
+
+// 🔁 ความสัมพันธ์กับ Comment (optional)
+Comment.hasMany(Notification, {
+  foreignKey: "commentId",
+  as: "commentNotifications",
+});
+Notification.belongsTo(Comment, { foreignKey: "commentId", as: "comment" });
+
+User.hasMany(FcmToken, { foreignKey: "userId", as: "fcmTokens" });
+FcmToken.belongsTo(User, { foreignKey: "userId", as: "user" });
+
 module.exports = {
   sequelize,
   User,
@@ -160,4 +188,6 @@ module.exports = {
   CommentShare,
   UserProfile,
   CommentBookmark,
+  Notification,
+  FcmToken,
 };

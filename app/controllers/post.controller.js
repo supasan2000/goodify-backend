@@ -3,6 +3,8 @@ const ReportedPosts = require("../models/ReportedPosts");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 //const User = require("../models/User");
+const { Op } = require("sequelize");
+
 const {
   Post,
   User,
@@ -11,6 +13,7 @@ const {
   Comment,
   Share,
   UserProfile,
+  CommentMedia,
 } = require("../models");
 
 exports.getAllPosts = async (req, res) => {
@@ -406,6 +409,13 @@ exports.getPostsByUserId = async (req, res) => {
           model: User,
           as: "user",
           attributes: ["userId", "username", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
         },
         {
           model: Bookmark,
@@ -422,6 +432,11 @@ exports.getPostsByUserId = async (req, res) => {
           as: "comments",
           attributes: ["commentId"],
         },
+        {
+          model: Share,
+          as: "shares",
+          attributes: ["userId"],
+        },
       ],
       order: [["createdAt", "DESC"]],
     });
@@ -430,11 +445,152 @@ exports.getPostsByUserId = async (req, res) => {
       ...post.toJSON(),
       bookmarkCount: post.bookmarkedByUsers.length || 0,
       commentCount: post.comments.length || 0,
+      shareCount: post.shares ? post.shares.length : 0,
     }));
 
     res.status(200).json(formattedPosts);
   } catch (err) {
     console.error("Error fetching user posts:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getSharedPostsByUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const shares = await Share.findAll({
+      where: { userId, postId: { [Op.ne]: null } },
+      include: [
+        {
+          model: Post,
+          as: "sharedPost",
+          include: [
+            {
+              model: User,
+              as: "user",
+              attributes: ["userId", "username", "firstName", "lastName"],
+              include: [
+                {
+                  model: UserProfile,
+                  as: "profile",
+                  attributes: ["profilePic"],
+                },
+              ],
+            },
+            {
+              model: Media,
+              as: "media",
+              attributes: ["mediaUrl", "mediaType"],
+            },
+            { model: PostLike, as: "likesList", attributes: ["userId"] },
+            {
+              model: Bookmark,
+              as: "bookmarkedByUsers",
+              attributes: ["userId"],
+            },
+            { model: Comment, as: "comments", attributes: ["commentId"] },
+            { model: Share, as: "shares", attributes: ["userId"] },
+          ],
+        },
+        {
+          model: User,
+          as: "originalAuthor",
+          attributes: ["userId", "username"],
+          include: [
+            { model: UserProfile, as: "profile", attributes: ["profilePic"] },
+          ],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    const formattedShares = shares.map((share) => {
+      const post = share.sharedPost.toJSON();
+
+      return {
+        ...post,
+        isShared: true,
+        shareCaption: share.caption,
+        originalAuthor: share.originalAuthor,
+        sharedAt: share.createdAt,
+        shareId: share.shareId,
+        commentCount: post.comments ? post.comments.length : 0,
+        bookmarkCount: post.bookmarkedByUsers
+          ? post.bookmarkedByUsers.length
+          : 0,
+        shareCount: post.shares ? post.shares.length : 0,
+      };
+    });
+
+    res.status(200).json(formattedShares);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getBookmarkedPostsByUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const bookmarks = await Bookmark.findAll({
+      where: { userId },
+      include: [
+        {
+          model: Post,
+          as: "post",
+          include: [
+            {
+              model: User,
+              as: "user",
+              attributes: ["userId", "username", "firstName", "lastName"],
+              include: [
+                {
+                  model: UserProfile,
+                  as: "profile",
+                  attributes: ["profilePic"],
+                },
+              ],
+            },
+            {
+              model: Media,
+              as: "media",
+              attributes: ["mediaUrl", "mediaType"],
+            },
+            { model: PostLike, as: "likesList", attributes: ["userId"] },
+            {
+              model: Bookmark,
+              as: "bookmarkedByUsers",
+              attributes: ["userId"],
+            },
+            { model: Comment, as: "comments", attributes: ["commentId"] },
+            { model: Share, as: "shares", attributes: ["userId"] },
+          ],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    const formattedBookmarks = bookmarks.map((bookmark) => {
+      const post = bookmark.post.toJSON();
+
+      return {
+        ...post,
+        isBookmarked: true,
+        bookmarkedAt: bookmark.createdAt,
+        bookmarkId: bookmark.bookmarkId,
+        commentCount: post.comments ? post.comments.length : 0,
+        bookmarkCount: post.bookmarkedByUsers
+          ? post.bookmarkedByUsers.length
+          : 0,
+        shareCount: post.shares ? post.shares.length : 0,
+      };
+    });
+
+    res.status(200).json(formattedBookmarks);
+  } catch (err) {
+    console.error(err);
     res.status(500).json({ error: err.message });
   }
 };

@@ -8,6 +8,9 @@ const bookmarkRoutes = require("./app/routes/bookmark.routes");
 const commentRoutes = require("./app/routes/comment.routes");
 const userProfileRoutes = require("./app/routes/userProfile.routes");
 const shareRoutes = require("./app/routes/share.routes");
+const followRoutes = require("./app/routes/follow.routes");
+const notificationRoutes = require("./app/routes/notification.routes");
+const fcmRoutes = require("./app/routes/fcm.routes");
 const passport = require("./app/configs/passport");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
@@ -65,6 +68,9 @@ app.use(bookmarkRoutes);
 app.use(commentRoutes);
 app.use(userProfileRoutes);
 app.use(shareRoutes);
+app.use(followRoutes);
+app.use(notificationRoutes);
+app.use(fcmRoutes);
 
 setupCronJobs();
 

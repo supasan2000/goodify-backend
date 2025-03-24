@@ -32,4 +32,11 @@ router.post("/api/posts/:id/like", authenticate, postController.likePost);
 
 router.get("/api/posts/user/:userId", postController.getPostsByUserId);
 
+router.get("/api/posts/shared/:userId", postController.getSharedPostsByUser);
+
+router.get(
+  "/api/posts/bookmarked/:userId",
+  postController.getBookmarkedPostsByUser
+);
+
 module.exports = router;

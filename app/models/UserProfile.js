@@ -24,14 +24,6 @@ const UserProfile = sequelize.define("UserProfile", {
     type: DataTypes.STRING,
     allowNull: true,
   },
-  followers: {
-    type: DataTypes.INTEGER,
-    defaultValue: 0,
-  },
-  following: {
-    type: DataTypes.INTEGER,
-    defaultValue: 0,
-  },
   isPrivate: {
     type: DataTypes.BOOLEAN,
     defaultValue: false,

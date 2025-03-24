@@ -7,6 +7,7 @@ const {
   Share,
   Post,
   CommentShare,
+  CommentBookmark,
 } = require("../models");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
@@ -127,15 +128,22 @@ exports.getCommentsByPost = async (req, res) => {
           as: "commentShares",
           attributes: ["userId"],
         },
+        {
+          model: CommentBookmark,
+          as: "commentBookmarks",
+          attributes: ["userId"],
+        },
       ],
       order: [["createdAt", "ASC"]],
     });
 
     const formattedComments = comments.map((comment) => ({
       ...comment.toJSON(),
-      commentsCount: comment.replies.length, // ✅ นับจำนวน replies
-      bookmarksCount: comment.bookmarksCount || 0, // ✅ จำนวนบุ๊กมาร์ก
-      likeCount: comment.likesList.length, // ✅ จำนวนไลค์
+      commentsCount: comment.replies.length, // นับจำนวน replies
+      bookmarkCount: comment.commentBookmarks
+        ? comment.commentBookmarks.length
+        : 0, // นับจำนวน bookmark จาก association
+      likeCount: comment.likesList.length, // จำนวนไลค์
       shareCount: comment.commentShares ? comment.commentShares.length : 0,
     }));
 
@@ -179,6 +187,16 @@ exports.getCommentById = async (req, res) => {
           as: "replies",
           attributes: ["commentId"],
         },
+        {
+          model: CommentBookmark, // Include association for bookmarks
+          as: "commentBookmarks",
+          attributes: ["userId"],
+        },
+        {
+          model: CommentShare,
+          as: "commentShares",
+          attributes: ["userId"],
+        },
       ],
     });
 
@@ -189,9 +207,10 @@ exports.getCommentById = async (req, res) => {
     const formattedComment = {
       ...comment.toJSON(),
       commentsCount: comment.replies.length,
-      bookmarkCount: comment.bookmarkedByUsers
-        ? comment.bookmarkedByUsers.length
+      bookmarkCount: comment.commentBookmarks
+        ? comment.commentBookmarks.length
         : 0,
+      shareCount: comment.commentShares ? comment.commentShares.length : 0,
     };
 
     res.status(200).json(formattedComment);
@@ -360,6 +379,16 @@ exports.fetchReplies = async (req, res) => {
           as: "replies",
           attributes: ["commentId"],
         },
+        {
+          model: CommentBookmark, // Include association for bookmarks
+          as: "commentBookmarks",
+          attributes: ["userId"],
+        },
+        {
+          model: CommentShare,
+          as: "commentShares",
+          attributes: ["userId"],
+        },
       ],
       order: [["createdAt", "ASC"]],
     });
@@ -367,6 +396,8 @@ exports.fetchReplies = async (req, res) => {
     const formattedReplies = replies.map((reply) => ({
       ...reply.toJSON(),
       commentsCount: reply.replies ? reply.replies.length : 0,
+      bookmarkCount: reply.commentBookmarks ? reply.commentBookmarks.length : 0,
+      shareCount: reply.commentShares ? reply.commentShares.length : 0,
     }));
 
     res.status(200).json(formattedReplies);

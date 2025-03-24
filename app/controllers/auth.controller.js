@@ -7,6 +7,7 @@ const ResetPasswordRequest = require("../models/ResetPasswordRequest");
 const sendEmail = require("../utils/emailService");
 const UserSession = require("../models/UserSession");
 const UserProfile = require("../models/UserProfile");
+const Follow = require("../models/Follow");
 
 exports.register = async (req, res) => {
   try {
@@ -124,10 +125,34 @@ exports.login = async (req, res) => {
       return res.status(404).json({ message: "User not found." });
     }
 
+    const following = await Follow.findAll({
+      where: { followerId: user.userId, isApproved: true },
+      attributes: ["followingId"],
+    });
+
+    const followers = await Follow.findAll({
+      where: { followingId: user.userId, isApproved: true },
+      attributes: ["followerId"],
+    });
+
+    const requestedFollows = await Follow.findAll({
+      where: { followerId: user.userId, isApproved: false },
+      attributes: ["followingId"],
+    });
+
+    const incomingFollowRequests = await Follow.findAll({
+      where: { followingId: user.userId, isApproved: false },
+      attributes: ["followerId"],
+    });
+
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
       return res.status(401).json({ message: "Invalid password." });
     }
+
+    const userProfile = await UserProfile.findOne({
+      where: { userId: user.userId },
+    });
 
     const accessToken = jwt.sign(
       { userId: user.userId },
@@ -166,6 +191,13 @@ exports.login = async (req, res) => {
         firstName: user.firstName,
         lastName: user.lastName,
         username: user.username,
+        profile: userProfile,
+        following: following.map((f) => f.followingId),
+        followers: followers.map((f) => f.followerId),
+        requested: requestedFollows.map((f) => f.followingId),
+        requestedByOthers: incomingFollowRequests.map((f) => f.followerId),
+        blockedUsers: [],
+        mutedUsers: [],
       },
     });
   } catch (err) {
@@ -334,6 +366,30 @@ exports.googleCallback = async (req, res) => {
   try {
     const user = req.user;
 
+    const userProfile = await UserProfile.findOne({
+      where: { userId: user.userId },
+    });
+
+    const followingRaw = await Follow.findAll({
+      where: { followerId: user.userId, isApproved: true },
+      attributes: ["followingId"],
+    });
+
+    const followersRaw = await Follow.findAll({
+      where: { followingId: user.userId, isApproved: true },
+      attributes: ["followerId"],
+    });
+
+    const requestedRaw = await Follow.findAll({
+      where: { followerId: user.userId, isApproved: false },
+      attributes: ["followingId"],
+    });
+
+    const incomingRaw = await Follow.findAll({
+      where: { followingId: user.userId, isApproved: false },
+      attributes: ["followerId"],
+    });
+
     const accessToken = jwt.sign(
       { userId: user.userId },
       process.env.JWT_SECRET,
@@ -367,6 +423,13 @@ exports.googleCallback = async (req, res) => {
       firstName: user.firstName,
       lastName: user.lastName,
       username: user.username,
+      profile: userProfile,
+      following: followingRaw.map((f) => f.followingId),
+      followers: followersRaw.map((f) => f.followerId),
+      requested: requestedRaw.map((f) => f.followingId),
+      requestedByOthers: incomingRaw.map((f) => f.followerId),
+      blockedUsers: [],
+      mutedUsers: [],
     };
 
     const queryParams = new URLSearchParams({

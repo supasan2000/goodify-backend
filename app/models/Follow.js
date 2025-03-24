@@ -15,6 +15,10 @@ const Follow = sequelize.define("Follow", {
     type: DataTypes.INTEGER,
     allowNull: false,
   },
+  isApproved: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: true, // ถ้า following เป็น public จะ approved อัตโนมัติ
+  },
   createdAt: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW,
