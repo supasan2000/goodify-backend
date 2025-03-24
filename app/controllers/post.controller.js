@@ -4,6 +4,7 @@ const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 //const User = require("../models/User");
 const { Op } = require("sequelize");
+const { createNotification } = require("./notification.controller");
 
 const {
   Post,
@@ -372,6 +373,7 @@ exports.likePost = async (req, res) => {
     });
 
     if (existingLike) {
+      // ✅ Unlike
       await existingLike.destroy();
       post.likes = Math.max(0, post.likes - 1);
       await post.save();
@@ -380,9 +382,21 @@ exports.likePost = async (req, res) => {
         likes: post.likes,
       });
     } else {
+      // ✅ Like
       await PostLike.create({ postId: id, userId });
       post.likes = post.likes + 1;
       await post.save();
+
+      // ✅ เพิ่มสร้าง Notification เฉพาะตอน Like
+      if (post.userId !== userId) {
+        await createNotification({
+          senderId: userId,
+          receiverId: post.userId,
+          type: "like",
+          postId: id,
+        });
+      }
+
       return res.status(200).json({
         message: "Post liked successfully",
         likes: post.likes,

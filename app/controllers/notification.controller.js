@@ -3,6 +3,7 @@ const Notification = require("../models/Notification");
 const User = require("../models/User");
 const Post = require("../models/Post");
 const Comment = require("../models/Comment");
+const UserProfile = require("../models/UserProfile");
 
 // 📌 ดึง notification ทั้งหมดของผู้ใช้ (พร้อม filter)
 exports.getUserNotifications = async (req, res) => {
@@ -22,6 +23,13 @@ exports.getUserNotifications = async (req, res) => {
           model: User,
           as: "sender",
           attributes: ["userId", "firstName", "lastName", "username"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
         },
         { model: Post, as: "post", attributes: ["postId", "content"] },
         { model: Comment, as: "comment", attributes: ["commentId", "content"] },

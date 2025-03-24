@@ -11,6 +11,7 @@ const {
 } = require("../models");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
+const { createNotification } = require("./notification.controller");
 
 exports.createComment = async (req, res) => {
   try {
@@ -225,19 +226,16 @@ exports.toggleCommentLike = async (req, res) => {
     const { commentId } = req.params;
     const { userId } = req.body;
 
-    // ค้นหาว่ามี like อยู่หรือไม่
     const existingLike = await CommentLike.findOne({
       where: { commentId, userId },
     });
 
-    // ค้นหาคอมเมนต์ที่ต้องการอัปเดต
-    let comment = await Comment.findByPk(commentId);
+    const comment = await Comment.findByPk(commentId);
     if (!comment) {
       return res.status(404).json({ message: "Comment not found" });
     }
 
     if (existingLike) {
-      // ถ้ามีอยู่แล้วให้ยกเลิกไลค์
       await existingLike.destroy();
       comment.likeCount = Math.max((comment.likeCount || 1) - 1, 0);
       await comment.save();
@@ -248,10 +246,21 @@ exports.toggleCommentLike = async (req, res) => {
         likeCount: comment.likeCount,
       });
     } else {
-      // ถ้ายังไม่มีให้สร้างไลค์ใหม่
       await CommentLike.create({ commentId, userId });
       comment.likeCount = (comment.likeCount || 0) + 1;
       await comment.save();
+
+      // ✅ สร้าง Notification (หากไม่กด like คอมเมนต์ของตัวเอง)
+      if (comment.userId !== userId) {
+        await createNotification({
+          senderId: userId,
+          receiverId: comment.userId,
+          type: "like",
+          commentId,
+          postId: comment.postId,
+        });
+      }
+
       return res.status(201).json({
         message: "Comment liked",
         commentId,
