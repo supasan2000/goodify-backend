@@ -2,7 +2,7 @@
 const express = require("express");
 const router = express.Router();
 const notificationController = require("../controllers/notification.controller");
-const authenticate = require("../middleware/verifyToken"); // JWT Middleware
+const authenticate = require("../middleware/authenticate"); // JWT Middleware
 
 // 📌 ดึง notification ของผู้ใช้ (สามารถ filter ด้วย query ?status=unread / read)
 router.get(

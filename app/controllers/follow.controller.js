@@ -1,6 +1,7 @@
-const { UserProfile } = require("../models");
+const { UserProfile, Notification } = require("../models");
 const Follow = require("../models/Follow");
 const User = require("../models/User");
+const { createNotification } = require("./notification.controller");
 
 exports.followUser = async (req, res) => {
   try {
@@ -20,16 +21,25 @@ exports.followUser = async (req, res) => {
         .json({ message: "Already followed or requested." });
     }
 
-    const targetUser = await UserProfile.findByPk(followingId);
-    if (!targetUser) {
+    const targetUserProfile = await UserProfile.findOne({
+      where: { userId: followingId },
+    });
+    if (!targetUserProfile) {
       return res.status(404).json({ message: "User not found." });
     }
 
-    const isPrivate = targetUser.isPrivate;
+    const isPrivate = targetUserProfile.isPrivate;
+
     const follow = await Follow.create({
       followerId,
       followingId,
       isApproved: !isPrivate, // อนุมัติอัตโนมัติถ้าไม่ private
+    });
+
+    await createNotification({
+      senderId: followerId,
+      receiverId: followingId,
+      type: isPrivate ? "request" : "follow",
     });
 
     res.status(201).json({
@@ -70,6 +80,17 @@ exports.approveFollow = async (req, res) => {
     follow.isApproved = true;
     await follow.save();
 
+    await Notification.update(
+      { type: "follow" },
+      {
+        where: {
+          senderId: followerId,
+          receiverId: userId,
+          type: "request",
+        },
+      }
+    );
+
     res.status(200).json({ message: "Follow request approved.", follow });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -83,6 +104,14 @@ exports.rejectFollow = async (req, res) => {
 
     const deleted = await Follow.destroy({
       where: { followerId, followingId: userId, isApproved: false },
+    });
+
+    await Notification.destroy({
+      where: {
+        senderId: followerId,
+        receiverId: userId,
+        type: "request",
+      },
     });
 
     res.status(200).json({ message: "Follow request rejected." });

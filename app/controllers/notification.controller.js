@@ -4,12 +4,13 @@ const User = require("../models/User");
 const Post = require("../models/Post");
 const Comment = require("../models/Comment");
 const UserProfile = require("../models/UserProfile");
+const sendPushNotification = require("../utils/sendPushNotification");
 
 // 📌 ดึง notification ทั้งหมดของผู้ใช้ (พร้อม filter)
 exports.getUserNotifications = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const { status } = req.query; // "read" หรือ "unread"
+    const { status } = req.query;
 
     const whereClause = { receiverId: userId };
     if (status === "unread") whereClause.isRead = false;
@@ -36,7 +37,23 @@ exports.getUserNotifications = async (req, res) => {
       ],
     });
 
-    res.json(notifications);
+    // ✅ กรอง noti type "follow" ซ้ำจาก sender เดิมให้เหลือรายการล่าสุดเท่านั้น
+    const filtered = [];
+    const seenFollows = new Set();
+
+    for (const noti of notifications) {
+      if (noti.type === "follow") {
+        const key = `${noti.senderId}-${noti.receiverId}`;
+        if (!seenFollows.has(key)) {
+          seenFollows.add(key);
+          filtered.push(noti);
+        }
+      } else {
+        filtered.push(noti);
+      }
+    }
+
+    res.json(filtered);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -94,8 +111,58 @@ exports.createNotification = async ({
   commentId = null,
 }) => {
   try {
-    if (senderId === receiverId) return; // ไม่แจ้งเตือนตัวเอง
+    console.log("✅ TRY CREATE NOTI:", { senderId, receiverId, type });
 
+    if (senderId === receiverId) {
+      console.log("⛔ SKIPPED (self notification)");
+      return;
+    }
+
+    if (type === "like" && postId) {
+      await Notification.destroy({
+        where: {
+          senderId,
+          receiverId,
+          type: "like",
+          postId,
+        },
+      });
+    } else if (type === "comment" && postId) {
+      await Notification.destroy({
+        where: {
+          senderId,
+          receiverId,
+          type: "comment",
+          postId,
+          commentId,
+        },
+      });
+    } else if (type === "reply" && postId && commentId) {
+      await Notification.destroy({
+        where: {
+          senderId,
+          receiverId,
+          type: "reply",
+          postId,
+          commentId,
+        },
+      });
+    } else if (type === "share" && postId) {
+      await Notification.destroy({
+        where: {
+          senderId,
+          receiverId,
+          type: "share",
+          postId,
+        },
+      });
+    } else if (["follow", "request"].includes(type)) {
+      await Notification.destroy({
+        where: { senderId, receiverId, type },
+      });
+    }
+
+    // ✅ สร้าง noti ใหม่
     await Notification.create({
       senderId,
       receiverId,
@@ -103,7 +170,119 @@ exports.createNotification = async ({
       postId,
       commentId,
     });
+
+    if (type === "like") {
+      const sender = await User.findByPk(senderId, {
+        attributes: ["firstName", "lastName"],
+      });
+
+      const fullName = `${sender.firstName} ${sender.lastName}`;
+
+      // ✅ ตรวจสอบว่าเป็นการไลค์โพสต์ หรือ คอมเมนต์
+      if (commentId) {
+        await sendPushNotification(
+          receiverId,
+          "New Like ❤️",
+          `${fullName} liked your comment.`
+        );
+      } else {
+        await sendPushNotification(
+          receiverId,
+          "New Like ❤️",
+          `${fullName} liked your post.`
+        );
+      }
+    }
+    if (type === "like_comment") {
+      const sender = await User.findByPk(senderId, {
+        attributes: ["firstName", "lastName"],
+      });
+
+      const fullName = `${sender.firstName} ${sender.lastName}`;
+
+      await sendPushNotification(
+        receiverId,
+        "New Like ❤️",
+        `${fullName} liked your comment.`
+      );
+    }
+
+    if (type === "comment") {
+      const sender = await User.findByPk(senderId, {
+        attributes: ["firstName", "lastName"],
+      });
+
+      const fullName = `${sender.firstName} ${sender.lastName}`;
+
+      await sendPushNotification(
+        receiverId,
+        "New Comment 💬",
+        `${fullName} commented on your post.`
+      );
+    }
+    if (type === "reply") {
+      const sender = await User.findByPk(senderId, {
+        attributes: ["firstName", "lastName"],
+      });
+
+      const fullName = `${sender.firstName} ${sender.lastName}`;
+
+      await sendPushNotification(
+        receiverId,
+        "New Reply 🔁",
+        `${fullName} replied to your comment.`
+      );
+    }
+    if (type === "share") {
+      const sender = await User.findByPk(senderId, {
+        attributes: ["firstName", "lastName"],
+      });
+
+      const fullName = `${sender.firstName} ${sender.lastName}`;
+
+      await sendPushNotification(
+        receiverId,
+        "New Share 🔄",
+        `${fullName} shared your post.`
+      );
+    }
+    if (type === "share_comment") {
+      const sender = await User.findByPk(senderId, {
+        attributes: ["firstName", "lastName"],
+      });
+
+      const fullName = `${sender.firstName} ${sender.lastName}`;
+
+      await sendPushNotification(
+        receiverId,
+        "New Share 🔄",
+        `${fullName} shared your comment.`
+      );
+    }
+    if (["follow", "request"].includes(type)) {
+      const sender = await User.findByPk(senderId, {
+        attributes: ["firstName", "lastName"],
+      });
+
+      const fullName = `${sender.firstName} ${sender.lastName}`;
+
+      const notificationTitle =
+        type === "follow" ? "New Follower 👥" : "Follow Request ⏳";
+
+      const notificationBody =
+        type === "follow"
+          ? `${fullName} started following you.`
+          : `${fullName} sent you a follow request.`;
+
+      await sendPushNotification(
+        receiverId,
+        notificationTitle,
+        notificationBody
+      );
+    }
+
+    console.log("✅ Notification created!");
   } catch (err) {
-    console.error("Error creating notification:", err);
+    console.error("🔥 Error creating notification:", err);
   }
 };

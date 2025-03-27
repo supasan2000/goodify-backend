@@ -1,9 +1,10 @@
-// configs/firebaseAdmin.js
 const admin = require("firebase-admin");
-const serviceAccount = require("./goodify-aa76e-firebase-adminsdk-fbsvc-ebab881e22.json");
+const serviceAccount = require("./goodify-aa76e-firebase-adminsdk-fbsvc-6847a553d8.json");
 
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-});
+if (!admin.apps.length) {
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+  });
+}
 
 module.exports = admin;

@@ -16,7 +16,16 @@ const Notification = sequelize.define("Notification", {
     allowNull: false,
   },
   type: {
-    type: DataTypes.ENUM("follow", "like", "share", "comment", "reply"),
+    type: DataTypes.ENUM(
+      "follow",
+      "like",
+      "share",
+      "comment",
+      "reply",
+      "request",
+      "like_comment",
+      "share_comment"
+    ),
     allowNull: false,
   },
   postId: {

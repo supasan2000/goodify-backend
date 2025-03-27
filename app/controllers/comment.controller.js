@@ -16,24 +16,21 @@ const { createNotification } = require("./notification.controller");
 exports.createComment = async (req, res) => {
   try {
     const { postId } = req.params;
-    // เพิ่ม media เข้าไปใน req.body ด้วย
     const { userId, content, media } = req.body;
+
     if (!content)
       return res.status(400).json({ message: "Content is required" });
 
-    // สร้าง comment ใหม่
+    // ✅ สร้างคอมเมนต์
     const comment = await Comment.create({ postId, userId, content });
-
     const commentCount = await Comment.count({ where: { postId } });
 
-    // ถ้ามี media ส่งเข้ามา
+    // ✅ ถ้ามี media → อัปโหลดไป Cloudinary
     if (media && media.length > 0) {
       const mediaUrls = [];
 
-      // สำหรับแต่ละรูป ให้ upload ไปที่ Cloudinary
       for (const img of media) {
         if (img.mediaUrl && img.mediaUrl.startsWith("data:image")) {
-          // กำหนด folder สำหรับ comment media
           const folderPath = `users/${userId}/comments/${comment.commentId}`;
           const uploadResponse = await cloudinary.uploader.upload(
             img.mediaUrl,
@@ -42,29 +39,34 @@ exports.createComment = async (req, res) => {
               resource_type: "auto",
             }
           );
-          console.log(
-            "Cloudinary Upload Response for Comment:",
-            uploadResponse
-          );
+
           mediaUrls.push({
             commentId: comment.commentId,
             mediaUrl: uploadResponse.secure_url,
             folderPath: uploadResponse.public_id,
-            mediaType: img.mediaType, // คาดว่า client ส่งค่า mediaType มาด้วย
+            mediaType: img.mediaType,
           });
         }
       }
 
       if (mediaUrls.length > 0) {
-        console.log("Comment Media to be saved:", mediaUrls);
         await CommentMedia.bulkCreate(mediaUrls);
-        console.log("Comment media saved successfully");
-      } else {
-        console.log("No comment media uploaded");
       }
     }
 
-    // ดึงข้อมูล comment พร้อม include user และ comment media
+    // ✅ สร้าง Notification ถ้า user ไม่ใช่เจ้าของโพสต์
+    const post = await Post.findByPk(postId);
+    if (post && post.userId !== userId) {
+      await createNotification({
+        senderId: userId,
+        receiverId: post.userId,
+        type: "comment",
+        postId: post.postId,
+        commentId: comment.commentId,
+      });
+    }
+
+    // ✅ ดึง comment กลับพร้อม user + media
     const fullComment = await Comment.findOne({
       where: { commentId: comment.commentId },
       include: [
@@ -255,7 +257,7 @@ exports.toggleCommentLike = async (req, res) => {
         await createNotification({
           senderId: userId,
           receiverId: comment.userId,
-          type: "like",
+          type: "like_comment",
           commentId,
           postId: comment.postId,
         });
@@ -293,6 +295,16 @@ exports.createReply = async (req, res) => {
       content,
       parentCommentId,
     });
+
+    if (parentComment && parentComment.userId !== userId) {
+      await createNotification({
+        senderId: userId,
+        receiverId: parentComment.userId,
+        type: "reply",
+        postId,
+        commentId: reply.commentId,
+      });
+    }
 
     let uploadedMedia = [];
 

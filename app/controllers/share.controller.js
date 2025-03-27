@@ -1,4 +1,5 @@
 const { Share, User, Post, Comment, CommentShare } = require("../models");
+const { createNotification } = require("./notification.controller");
 
 // ✅ Toggle แชร์ (Post)
 exports.toggleShare = async (req, res) => {
@@ -28,6 +29,15 @@ exports.toggleShare = async (req, res) => {
         postId,
         originalUserId: originalPost.userId, // ✅ เพิ่มค่า originalUserId ให้ไม่เป็น null
       });
+
+      if (originalPost.userId !== userId) {
+        await createNotification({
+          senderId: userId,
+          receiverId: originalPost.userId,
+          type: "share",
+          postId,
+        });
+      }
 
       const shareCount = await Share.count({ where: { postId } });
       return res.status(201).json({
@@ -77,6 +87,17 @@ exports.toggleCommentShare = async (req, res) => {
         commentId,
         originalUserId: originalComment.userId,
       });
+
+      // ✅ สร้าง Notification สำหรับ share_comment
+      if (originalComment.userId !== userId) {
+        await createNotification({
+          senderId: userId,
+          receiverId: originalComment.userId,
+          type: "share_comment",
+          postId: originalComment.postId,
+          commentId,
+        });
+      }
     }
 
     // ✅ นับจำนวนแชร์ใหม่
