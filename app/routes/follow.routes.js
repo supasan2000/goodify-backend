@@ -1,11 +1,15 @@
 const express = require("express");
 const router = express.Router();
 const controller = require("../controllers/follow.controller");
-const verifyToken = require("../middleware/verifyToken");
+const authenticate = require("../middleware/authenticate");
 
-router.post("/api/follow", verifyToken, controller.followUser);
-router.delete("/api/follow/:followingId", verifyToken, controller.unfollowUser);
-router.post("/api/follow/approve", verifyToken, controller.approveFollow);
-router.post("/api/follow/reject", verifyToken, controller.rejectFollow);
+router.post("/api/follow", authenticate, controller.followUser);
+router.delete(
+  "/api/follow/:followingId",
+  authenticate,
+  controller.unfollowUser
+);
+router.post("/api/follow/approve", authenticate, controller.approveFollow);
+router.post("/api/follow/reject", authenticate, controller.rejectFollow);
 
 module.exports = router;

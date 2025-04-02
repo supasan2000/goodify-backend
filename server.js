@@ -10,12 +10,21 @@ const userProfileRoutes = require("./app/routes/userProfile.routes");
 const shareRoutes = require("./app/routes/share.routes");
 const followRoutes = require("./app/routes/follow.routes");
 const notificationRoutes = require("./app/routes/notification.routes");
+const userSettingRoutes = require("./app/routes/userSetting.routes");
+const searchRoutes = require("./app/routes/search.routes");
 const fcmRoutes = require("./app/routes/fcm.routes");
 const passport = require("./app/configs/passport");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
 const { setupCronJobs } = require("./app/utils/cronJobs");
-require("dotenv").config();
+//require("dotenv").config();
+const path = require("path");
+const dotenv = require("dotenv");
+const envPath = path.resolve(
+  __dirname,
+  `.env.${process.env.NODE_ENV || "development"}`
+);
+dotenv.config({ path: envPath });
 
 const PORT = process.env.PORT;
 
@@ -40,7 +49,7 @@ app.use(cookieParser());
 
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: process.env.FRONTEND_URL,
     credentials: true,
   })
 );
@@ -71,6 +80,8 @@ app.use(shareRoutes);
 app.use(followRoutes);
 app.use(notificationRoutes);
 app.use(fcmRoutes);
+app.use(userSettingRoutes);
+app.use(searchRoutes);
 
 setupCronJobs();
 

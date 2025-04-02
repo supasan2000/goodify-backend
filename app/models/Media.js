@@ -34,7 +34,7 @@ const Media = sequelize.define("Media", {
   },
 });
 
-Post.hasMany(Media, { foreignKey: "postId", as: "media" });
-Media.belongsTo(Post, { foreignKey: "postId", as: "post" });
+// Post.hasMany(Media, { foreignKey: "postId", as: "media" });
+// Media.belongsTo(Post, { foreignKey: "postId", as: "post" });
 
 module.exports = Media;

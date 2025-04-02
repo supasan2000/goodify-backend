@@ -1,10 +1,56 @@
 // sendPushNotification.js
 const admin = require("../configs/firebaseAdmin");
 const { getMessaging } = require("firebase-admin/messaging");
-const { FcmToken } = require("../models");
+const { FcmToken, UserSetting } = require("../models");
 
-async function sendPushNotification(userId, title, body) {
+async function sendPushNotification(userId, title, body, type) {
   try {
+    // ตรวจสอบการตั้งค่าของผู้ใช้ก่อน โดยอิงตามประเภทของ notification
+    const userSetting = await UserSetting.findOne({ where: { userId } });
+    if (userSetting) {
+      switch (type) {
+        case "like":
+        case "like_comment":
+          if (userSetting.noti_likes === false) {
+            console.log(
+              `Push notifications for likes are disabled for user: ${userId}`
+            );
+            return;
+          }
+          break;
+        case "comment":
+        case "reply":
+          if (userSetting.noti_comments === false) {
+            console.log(
+              `Push notifications for comments are disabled for user: ${userId}`
+            );
+            return;
+          }
+          break;
+        case "share":
+        case "share_comment":
+          if (userSetting.noti_sharing === false) {
+            console.log(
+              `Push notifications for sharing are disabled for user: ${userId}`
+            );
+            return;
+          }
+          break;
+        case "follow":
+        case "request":
+          if (userSetting.noti_follow === false) {
+            console.log(
+              `Push notifications for follow are disabled for user: ${userId}`
+            );
+            return;
+          }
+          break;
+        default:
+          // หากไม่มีเงื่อนไขพิเศษ ให้ดำเนินการต่อ
+          break;
+      }
+    }
+
     // 1. Retrieve FCM tokens for the user
     const tokens = await FcmToken.findAll({
       where: { userId },
@@ -27,14 +73,13 @@ async function sendPushNotification(userId, title, body) {
       },
       webpush: {
         notification: {
-          tag: `like-${Date.now()}-${Math.random()}`, // ✅ ให้ไม่ซ้ำทุกครั้ง
+          tag: `${type}-${Date.now()}-${Math.random()}`, // tag ไม่ซ้ำกันสำหรับแต่ละ noti
         },
       },
     };
 
     // 3. Get messaging instance using getMessaging from the messaging module
     const messaging = getMessaging();
-    // Use the new API sendForEachMulticast in place of sendMulticast
     const response = await messaging.sendEachForMulticast(message);
     console.log("✅ Push sent:", response.successCount, "success");
 
@@ -44,10 +89,8 @@ async function sendPushNotification(userId, title, body) {
           if (!resp.success) {
             const failedToken = tokenList[idx];
             const errorCode = resp.error?.errorInfo?.code;
-
             console.warn("❌ Push failed:", errorCode, failedToken);
-
-            // ✅ ลบเฉพาะ token ที่ Firebase แจ้งว่า invalid จริงๆ
+            // ลบ token ที่ Firebase แจ้งว่าไม่ถูกต้องออกไป
             if (errorCode === "messaging/registration-token-not-registered") {
               await FcmToken.destroy({ where: { token: failedToken } });
               console.log("🗑️ Token removed:", failedToken);

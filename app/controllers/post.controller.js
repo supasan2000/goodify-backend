@@ -15,11 +15,37 @@ const {
   Share,
   UserProfile,
   CommentMedia,
+  Follow,
 } = require("../models");
 
 exports.getAllPosts = async (req, res) => {
   try {
+    const { type } = req.query; // ✅ รับ type จาก query params
+    const userId = req.user?.userId; // ✅ ดึง userId จาก req.user
+
+    let whereClause = { isHidden: false };
+
+    // ✅ ถ้าเป็น `following` ให้ดึงโพสต์ของคนที่เราติดตามเท่านั้น
+    if (type === "following" && userId) {
+      const followingIds = await Follow.findAll({
+        where: { followerId: userId },
+        attributes: ["followingId"],
+      });
+
+      const followingList = followingIds.map((follow) => follow.followingId);
+
+      console.log("🔍 Following List:", followingList); // ✅ ตรวจสอบผลลัพธ์
+
+      if (followingList.length > 0) {
+        whereClause.userId = followingList; // ✅ ถ้ามีคนที่ follow ให้ดึงโพสต์จากคนเหล่านั้น
+      } else {
+        whereClause.userId = [0]; // ❗️ ถ้าไม่มีคนที่ follow คืนค่า userId ที่ไม่มีโพสต์
+      }
+    }
+
+    // ✅ ดึงโพสต์ตามเงื่อนไข whereClause
     const posts = await Post.findAll({
+      where: whereClause,
       include: [
         {
           model: Media,
@@ -55,15 +81,18 @@ exports.getAllPosts = async (req, res) => {
           attributes: ["userId"],
         },
       ],
-      where: { isHidden: false },
       order: [["createdAt", "DESC"]],
     });
 
+    // ✅ ตรวจสอบโพสต์ที่ถูกคืนมา
+    console.log("🔎 Posts Count:", posts.length);
+
+    // ✅ เพิ่มการนับจำนวน likes, comments, shares, bookmarks
     const formattedPosts = posts.map((post) => ({
       ...post.toJSON(),
-      bookmarkCount: post.bookmarkedByUsers ? post.bookmarkedByUsers.length : 0,
-      commentCount: post.comments ? post.comments.length : 0,
-      shareCount: post.shares ? post.shares.length : 0,
+      bookmarkCount: post.bookmarkedByUsers.length || 0,
+      commentCount: post.comments.length || 0,
+      shareCount: post.shares.length || 0,
     }));
 
     res.status(200).json(formattedPosts);

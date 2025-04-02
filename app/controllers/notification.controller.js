@@ -183,13 +183,15 @@ exports.createNotification = async ({
         await sendPushNotification(
           receiverId,
           "New Like ❤️",
-          `${fullName} liked your comment.`
+          `${fullName} liked your comment.`,
+          "like"
         );
       } else {
         await sendPushNotification(
           receiverId,
           "New Like ❤️",
-          `${fullName} liked your post.`
+          `${fullName} liked your post.`,
+          "like_comment"
         );
       }
     }
@@ -203,7 +205,8 @@ exports.createNotification = async ({
       await sendPushNotification(
         receiverId,
         "New Like ❤️",
-        `${fullName} liked your comment.`
+        `${fullName} liked your comment.`,
+        "like_comment"
       );
     }
 
@@ -217,7 +220,8 @@ exports.createNotification = async ({
       await sendPushNotification(
         receiverId,
         "New Comment 💬",
-        `${fullName} commented on your post.`
+        `${fullName} commented on your post.`,
+        "comment"
       );
     }
     if (type === "reply") {
@@ -230,7 +234,8 @@ exports.createNotification = async ({
       await sendPushNotification(
         receiverId,
         "New Reply 🔁",
-        `${fullName} replied to your comment.`
+        `${fullName} replied to your comment.`,
+        "reply"
       );
     }
     if (type === "share") {
@@ -243,7 +248,8 @@ exports.createNotification = async ({
       await sendPushNotification(
         receiverId,
         "New Share 🔄",
-        `${fullName} shared your post.`
+        `${fullName} shared your post.`,
+        "share"
       );
     }
     if (type === "share_comment") {
@@ -256,7 +262,8 @@ exports.createNotification = async ({
       await sendPushNotification(
         receiverId,
         "New Share 🔄",
-        `${fullName} shared your comment.`
+        `${fullName} shared your comment.`,
+        "share_comment"
       );
     }
     if (["follow", "request"].includes(type)) {
@@ -277,7 +284,8 @@ exports.createNotification = async ({
       await sendPushNotification(
         receiverId,
         notificationTitle,
-        notificationBody
+        notificationBody,
+        type
       );
     }
 

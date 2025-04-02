@@ -16,6 +16,9 @@ const CommentShare = require("./CommentShare");
 const CommentBookmark = require("./CommentBookmark");
 const Notification = require("./Notification");
 const FcmToken = require("./FcmToken");
+const UserSetting = require("./UserSetting");
+const Bestie = require("./Bestie");
+const Media = require("./Media");
 
 // User และ Post Relationship
 User.hasMany(Post, { foreignKey: "userId", as: "posts" });
@@ -171,6 +174,22 @@ Notification.belongsTo(Comment, { foreignKey: "commentId", as: "comment" });
 User.hasMany(FcmToken, { foreignKey: "userId", as: "fcmTokens" });
 FcmToken.belongsTo(User, { foreignKey: "userId", as: "user" });
 
+// ความสัมพันธ์ระหว่าง User กับ UserSetting (One-to-One)
+User.hasOne(UserSetting, { foreignKey: "userId", as: "setting" });
+UserSetting.belongsTo(User, { foreignKey: "userId", as: "user" });
+
+// สมมติว่าผู้ใช้สามารถมี besties ได้หลายคน
+User.belongsToMany(User, {
+  through: Bestie,
+  as: "besties",
+  foreignKey: "userId",
+  otherKey: "bestieId",
+});
+
+//Media
+Post.hasMany(Media, { foreignKey: "postId", as: "media" });
+Media.belongsTo(Post, { foreignKey: "postId", as: "post" });
+
 module.exports = {
   sequelize,
   User,
@@ -190,4 +209,7 @@ module.exports = {
   CommentBookmark,
   Notification,
   FcmToken,
+  UserSetting,
+  Bestie,
+  Media,
 };

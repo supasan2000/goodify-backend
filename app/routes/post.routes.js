@@ -4,7 +4,7 @@ const postController = require("../controllers/post.controller");
 const authenticate = require("../middleware/authenticate");
 const verifyToken = require("../middleware/verifyToken");
 
-router.get("/api/posts", postController.getAllPosts);
+router.get("/api/posts", authenticate, postController.getAllPosts);
 
 router.get("/api/posts/:postId", authenticate, postController.getPostById);
 
