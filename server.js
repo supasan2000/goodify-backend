@@ -62,7 +62,8 @@ app.use(
     saveUninitialized: false, // ไม่บันทึก Session ที่ไม่มีข้อมูล
     cookie: {
       maxAge: 3600000, // 1hr
-      secure: false, // true HTTPS
+      secure: true,
+      sameSite: "none",
     },
   })
 );
