@@ -223,6 +223,73 @@ exports.getCommentById = async (req, res) => {
   }
 };
 
+exports.getCommentByIdPublic = async (req, res) => {
+  try {
+    const { postId, commentId } = req.params;
+
+    const comment = await Comment.findOne({
+      where: { commentId, postId }, // ตรวจสอบว่า comment นั้นอยู่ในโพสต์ที่ระบุ
+      include: [
+        {
+          model: User,
+          as: "user",
+          attributes: ["firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
+        },
+        {
+          model: CommentMedia,
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+        {
+          model: CommentLike,
+          as: "likesList",
+          attributes: ["userId"],
+        },
+        {
+          model: Comment,
+          as: "replies",
+          attributes: ["commentId"],
+        },
+        {
+          model: CommentBookmark,
+          as: "commentBookmarks",
+          attributes: ["userId"],
+        },
+        {
+          model: CommentShare,
+          as: "commentShares",
+          attributes: ["userId"],
+        },
+      ],
+    });
+
+    if (!comment) {
+      return res.status(404).json({ message: "Comment not found" });
+    }
+
+    const formattedComment = {
+      ...comment.toJSON(),
+      commentsCount: comment.replies.length,
+      bookmarkCount: comment.commentBookmarks
+        ? comment.commentBookmarks.length
+        : 0,
+      shareCount: comment.commentShares ? comment.commentShares.length : 0,
+    };
+
+    res.status(200).json(formattedComment);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
 exports.toggleCommentLike = async (req, res) => {
   try {
     const { commentId } = req.params;

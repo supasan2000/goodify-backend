@@ -101,6 +101,77 @@ exports.getAllPosts = async (req, res) => {
   }
 };
 
+exports.getAllPostsPublic = async (req, res) => {
+  try {
+    // รับ type จาก query (default เป็น "explore")
+    const type = req.query.type || "explore";
+
+    // สำหรับ public API เราไม่รองรับการดึงโพสต์แบบ "following"
+    if (type === "following") {
+      return res
+        .status(400)
+        .json({ message: "Following posts require authentication" });
+    }
+
+    // เงื่อนไขสำหรับดึงโพสต์ public: แสดงโพสต์ที่ไม่ถูกซ่อน
+    let whereClause = { isHidden: false };
+
+    const posts = await Post.findAll({
+      where: whereClause,
+      include: [
+        {
+          model: Media,
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+        {
+          model: User,
+          as: "user",
+          attributes: ["userId", "username", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
+        },
+        {
+          model: Bookmark,
+          as: "bookmarkedByUsers",
+          attributes: ["userId"],
+        },
+        { model: PostLike, as: "likesList", attributes: ["userId"] },
+        {
+          model: Comment,
+          as: "comments",
+          attributes: ["commentId"],
+        },
+        {
+          model: Share,
+          as: "shares",
+          attributes: ["userId"],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    console.log("🔎 Public Posts Count:", posts.length);
+
+    // เพิ่มนับจำนวน bookmark, comment, share
+    const formattedPosts = posts.map((post) => ({
+      ...post.toJSON(),
+      bookmarkCount: post.bookmarkedByUsers.length || 0,
+      commentCount: post.comments.length || 0,
+      shareCount: post.shares.length || 0,
+    }));
+
+    res.status(200).json(formattedPosts);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 exports.getPostById = async (req, res) => {
   try {
     console.log("Post ID:", req.params.postId);
@@ -108,6 +179,61 @@ exports.getPostById = async (req, res) => {
 
     const post = await Post.findOne({
       where: { postId },
+      include: [
+        {
+          model: User,
+          as: "user",
+          attributes: ["firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
+        },
+        { model: Media, as: "media", attributes: ["mediaUrl", "mediaType"] },
+        { model: Bookmark, as: "bookmarkedByUsers", attributes: ["userId"] },
+        { model: PostLike, as: "likesList", attributes: ["userId"] },
+        {
+          model: Comment,
+          as: "comments",
+          attributes: ["commentId"],
+        },
+        {
+          model: Share,
+          as: "shares",
+          attributes: ["userId"],
+        },
+      ],
+    });
+
+    if (!post) {
+      return res.status(404).json({ message: "Post not found" });
+    }
+
+    const formattedPost = {
+      ...post.toJSON(),
+      bookmarkCount: post.bookmarkedByUsers ? post.bookmarkedByUsers.length : 0,
+      commentCount: post.comments ? post.comments.length : 0,
+      shareCount: post.shares ? post.shares.length : 0,
+    };
+
+    res.status(200).json(formattedPost);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getPostByIdPublic = async (req, res) => {
+  try {
+    console.log("Post ID:", req.params.postId);
+    const { postId } = req.params;
+
+    // หากต้องการให้เฉพาะโพสต์ที่มี visibility เป็น "Public"
+    const post = await Post.findOne({
+      where: { postId, visibility: "Public" },
       include: [
         {
           model: User,

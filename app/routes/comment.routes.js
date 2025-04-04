@@ -14,6 +14,11 @@ router.get(
   commentController.getCommentById
 );
 
+router.get(
+  "/api/public/posts/:postId/comments/:commentId",
+  commentController.getCommentByIdPublic
+);
+
 router.post(
   "/api/posts/:postId/comments/:commentId/like",
   commentController.toggleCommentLike

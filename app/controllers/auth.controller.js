@@ -155,13 +155,13 @@ exports.login = async (req, res) => {
     });
 
     const accessToken = jwt.sign(
-      { userId: user.userId },
+      { userId: user.userId, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
 
     const refreshToken = jwt.sign(
-      { userId: user.userId },
+      { userId: user.userId, role: user.role },
       process.env.REFRESH_TOKEN_SECRET,
       { expiresIn: "7d" }
     );
@@ -191,6 +191,7 @@ exports.login = async (req, res) => {
         firstName: user.firstName,
         lastName: user.lastName,
         username: user.username,
+        role: user.role,
         profile: userProfile,
         following: following.map((f) => f.followingId),
         followers: followers.map((f) => f.followerId),
@@ -391,13 +392,13 @@ exports.googleCallback = async (req, res) => {
     });
 
     const accessToken = jwt.sign(
-      { userId: user.userId },
+      { userId: user.userId, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
 
     const refreshToken = jwt.sign(
-      { userId: user.userId },
+      { userId: user.userId, role: user.role },
       process.env.REFRESH_TOKEN_SECRET,
       { expiresIn: "7d" }
     );
@@ -423,6 +424,7 @@ exports.googleCallback = async (req, res) => {
       firstName: user.firstName,
       lastName: user.lastName,
       username: user.username,
+      role: user.role,
       profile: userProfile,
       following: followingRaw.map((f) => f.followingId),
       followers: followersRaw.map((f) => f.followerId),

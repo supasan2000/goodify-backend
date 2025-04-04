@@ -2,11 +2,12 @@ const express = require("express");
 const router = express.Router();
 const postController = require("../controllers/post.controller");
 const authenticate = require("../middleware/authenticate");
-const verifyToken = require("../middleware/verifyToken");
 
 router.get("/api/posts", authenticate, postController.getAllPosts);
+router.get("/api/public/posts", postController.getAllPostsPublic);
 
 router.get("/api/posts/:postId", authenticate, postController.getPostById);
+router.get("/api/public/posts/:postId", postController.getPostByIdPublic);
 
 router.post("/api/posts", authenticate, postController.createPost);
 
