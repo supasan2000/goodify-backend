@@ -177,8 +177,8 @@ exports.login = async (req, res) => {
 
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: false, //HTTPS => true
-      sameSite: "strict",
+      secure: true, //HTTPS => true
+      sameSite: "none",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -319,8 +319,8 @@ exports.refresh = async (req, res) => {
 
         res.cookie("refreshToken", newRefreshToken, {
           httpOnly: true,
-          secure: false, //http
-          sameSite: "strict",
+          secure: true, //http
+          sameSite: "none",
           maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
@@ -413,8 +413,8 @@ exports.googleCallback = async (req, res) => {
 
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: false,
-      sameSite: "strict",
+      secure: true,
+      sameSite: "none",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
