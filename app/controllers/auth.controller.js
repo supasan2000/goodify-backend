@@ -9,6 +9,9 @@ const UserSession = require("../models/UserSession");
 const UserProfile = require("../models/UserProfile");
 const Follow = require("../models/Follow");
 
+const isProduction =
+  process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
+
 exports.register = async (req, res) => {
   try {
     const {
@@ -177,8 +180,8 @@ exports.login = async (req, res) => {
 
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: true, //HTTPS => true
-      sameSite: "none",
+      secure: isProduction, //HTTPS => true
+      sameSite: isProduction ? "none" : "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -319,8 +322,8 @@ exports.refresh = async (req, res) => {
 
         res.cookie("refreshToken", newRefreshToken, {
           httpOnly: true,
-          secure: true, //http
-          sameSite: "none",
+          secure: isProduction, //http
+          sameSite: isProduction ? "none" : "lax",
           maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
@@ -352,8 +355,8 @@ exports.logout = async (req, res) => {
 
     res.clearCookie("refreshToken", {
       httpOnly: true,
-      secure: true,
-      sameSite: "none",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
     });
 
     return res.status(200).json({ message: "Logged out successfully" });
@@ -413,8 +416,8 @@ exports.googleCallback = async (req, res) => {
 
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: true,
-      sameSite: "none",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 

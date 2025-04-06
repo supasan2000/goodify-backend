@@ -31,6 +31,9 @@ const PORT = process.env.PORT;
 
 const app = express();
 
+const isProduction =
+  process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
+
 app.get("/privacy-policy", (req, res) => {
   res.send(`
     <h1>Privacy Policy</h1>
@@ -62,8 +65,8 @@ app.use(
     saveUninitialized: false, // ไม่บันทึก Session ที่ไม่มีข้อมูล
     cookie: {
       maxAge: 3600000, // 1hr
-      secure: true,
-      sameSite: "none",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "strict",
     },
   })
 );
@@ -87,6 +90,8 @@ app.use(searchRoutes);
 app.use(adminRoutes);
 
 setupCronJobs();
+
+console.log(`🌍 Current NODE_ENV: ${process.env.NODE_ENV}`);
 
 sequelize
   //.sync({ force: true })
