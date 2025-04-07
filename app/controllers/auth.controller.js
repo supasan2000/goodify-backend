@@ -215,7 +215,7 @@ exports.forgotPassword = async (req, res) => {
 
     const user = await User.findOne({ where: { email } });
     if (!user) {
-      return res.status(404).json({ message: "User not found." });
+      return res.status(404).json({ message: "Email not found." });
     }
 
     if (user.authProvider !== "local") {
@@ -450,25 +450,68 @@ exports.googleCallback = async (req, res) => {
   }
 };
 
-exports.facebookCallback = (req, res) => {
+exports.facebookCallback = async (req, res) => {
   try {
-    const token = jwt.sign(
-      { userId: req.user.userId },
+    const user = req.user;
+
+    // (ถ้าคุณมี model UserProfile, Follow, หรือสิ่งอื่นๆ ให้รวมข้อมูลตาม Google callback ด้วย)
+    const userProfile = await UserProfile.findOne({
+      where: { userId: user.userId },
+    });
+
+    // สร้าง access token (JWT)
+    const accessToken = jwt.sign(
+      { userId: user.userId, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
 
-    res.status(200).json({
-      message: "Login successful",
-      accessToken: token,
-      user: {
-        userId: req.user.userId,
-        email: req.user.email,
-        firstName: req.user.firstName,
-        lastName: req.user.lastName,
-        username: req.user.username,
-      },
+    // สร้าง refresh token
+    const refreshToken = jwt.sign(
+      { userId: user.userId, role: user.role },
+      process.env.REFRESH_TOKEN_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    // บันทึก session (ตัวอย่างเช่นการบันทึกใน UserSession)
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await UserSession.create({
+      userId: user.userId,
+      refreshToken,
+      expiresAt,
+      deviceInfo: req.headers["user-agent"] || "unknown",
     });
+
+    // ตั้ง cookie สำหรับ refresh token
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    // เตรียมข้อมูลผู้ใช้เพื่อส่งกลับ
+    const userData = {
+      userId: user.userId,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      username: user.username,
+      role: user.role,
+      profile: userProfile,
+      // หากมีข้อมูลอื่น ๆ ที่ต้องการส่งกลับ ก็เพิ่มได้ที่นี่
+    };
+
+    // สร้าง query parameters สำหรับ redirect ไปที่ frontend
+    const queryParams = new URLSearchParams({
+      accessToken,
+      user: JSON.stringify(userData),
+    });
+
+    // เปลี่ยน URL นี้ให้ตรงกับ FRONTEND_URL ของคุณ
+    res.redirect(
+      `${process.env.FRONTEND_URL}/oauth/callback?${queryParams.toString()}`
+    );
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -39,7 +39,7 @@ router.get(
 //facebook
 router.get(
   "/api/auth/oauth/facebook",
-  passport.authenticate("facebook", { scope: ["email"] })
+  passport.authenticate("facebook", { scope: ["user_photos", "user_birthday"] })
 );
 
 router.get(

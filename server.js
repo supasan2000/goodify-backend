@@ -66,7 +66,7 @@ app.use(
     cookie: {
       maxAge: 3600000, // 1hr
       secure: isProduction,
-      sameSite: isProduction ? "none" : "strict",
+      sameSite: isProduction ? "none" : "lax",
     },
   })
 );
@@ -91,7 +91,7 @@ app.use(adminRoutes);
 
 setupCronJobs();
 
-console.log(`🌍 Current NODE_ENV: ${process.env.NODE_ENV}`);
+console.log(`✅ Loaded env file: ${envPath}`);
 
 sequelize
   //.sync({ force: true })
