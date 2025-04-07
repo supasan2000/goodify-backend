@@ -29,9 +29,9 @@ passport.use(
           profile._json && profile._json.birthday
             ? profile._json.birthday
             : null;
-        const defaultFirstName = "firstname";
-        const defaultLastName = "lastname";
-        const defaultEmail = "user@mail.com";
+        const defaultFirstName = "";
+        const defaultLastName = "";
+        const defaultEmail = "";
 
         // ตัวอย่าง: ค้นหา user โดยใช้ Facebook ID
         let user = await User.findOne({ where: { facebookId: profile.id } });
