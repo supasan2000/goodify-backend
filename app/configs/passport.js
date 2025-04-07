@@ -14,7 +14,7 @@ passport.use(
       clientSecret: process.env.FACEBOOK_APP_SECRET,
       callbackURL: process.env.FACEBOOK_CALLBACK_URL,
       // เปลี่ยน profileFields เป็น fields ที่คุณต้องการ
-      profileFields: ["id", "photos", "gender", "birthday"],
+      profileFields: ["id", "photos", "birthday"],
     },
     async (accessToken, refreshToken, profile, done) => {
       try {
@@ -29,13 +29,18 @@ passport.use(
           profile._json && profile._json.birthday
             ? profile._json.birthday
             : null;
+        const defaultFirstName = "firstname";
+        const defaultLastName = "lastname";
+        const defaultEmail = "user@mail.com";
 
         // ตัวอย่าง: ค้นหา user โดยใช้ Facebook ID
         let user = await User.findOne({ where: { facebookId: profile.id } });
         if (!user) {
           user = await User.create({
             facebookId: profile.id,
-            gender: gender,
+            firstName: defaultFirstName,
+            lastName: defaultLastName,
+            email: defaultEmail,
             birthday: birthday,
             isVerified: true,
             authProvider: "facebook",
