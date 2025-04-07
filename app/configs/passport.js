@@ -13,27 +13,27 @@ passport.use(
       clientID: process.env.FACEBOOK_APP_ID,
       clientSecret: process.env.FACEBOOK_APP_SECRET,
       callbackURL: process.env.FACEBOOK_CALLBACK_URL,
-      // เปลี่ยน profileFields เป็น fields ที่คุณต้องการ
+      // ขอเฉพาะ id, photos และ birthday เท่านั้น (ไม่ร้องขอ name, email)
       profileFields: ["id", "photos", "birthday"],
     },
     async (accessToken, refreshToken, profile, done) => {
       try {
-        // ดึงข้อมูลที่ต้องการจาก profile
-        // profile.photos: array ของรูปถ้ามี
         const photos =
           profile.photos && profile.photos.length > 0 ? profile.photos : [];
-        // gender และ birthday อาจอยู่ใน profile._json (ตรวจสอบจาก log เพื่อให้แน่ใจ)
-        const gender =
-          profile._json && profile._json.gender ? profile._json.gender : null;
         const birthday =
           profile._json && profile._json.birthday
             ? profile._json.birthday
             : null;
+
+        // กำหนดค่า default สำหรับ firstName, lastName, email
+        // เนื่องจาก Facebook ไม่ให้ข้อมูล name และ email เมื่อไม่ผ่าน Business Verification
         const defaultFirstName = "";
         const defaultLastName = "";
-        const defaultEmail = "";
+        // ใช้ profile.id เพื่อสร้าง email จำลอง (ตรวจสอบว่า profile.id มีค่า)
+        const defaultEmail = profile.id
+          ? `${profile.id}@facebook.com`
+          : "no-email@facebook.com";
 
-        // ตัวอย่าง: ค้นหา user โดยใช้ Facebook ID
         let user = await User.findOne({ where: { facebookId: profile.id } });
         if (!user) {
           user = await User.create({
@@ -45,14 +45,12 @@ passport.use(
             isVerified: true,
             authProvider: "facebook",
           });
-          // สร้าง UserProfile หรือข้อมูลเพิ่มเติมตามที่คุณต้องการ
           await UserProfile.create({
             userId: user.userId,
             profilePic: photos.length > 0 ? photos[0].value : null,
           });
         }
 
-        // บันทึก OAuthCredential เป็นต้น
         await OAuthCredential.create({
           userId: user.userId,
           provider: "facebook",
