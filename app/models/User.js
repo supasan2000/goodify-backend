@@ -41,7 +41,7 @@ const User = sequelize.define(
       type: DataTypes.STRING,
       allowNull: true,
       unique: true,
-      defaultValue: "",
+      defaultValue: null,
       validate: {
         isEmail: true,
       },
