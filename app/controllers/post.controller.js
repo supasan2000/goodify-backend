@@ -30,74 +30,64 @@ function shuffleArray(array) {
 
 exports.getAllPosts = async (req, res) => {
   try {
-    const { type } = req.query; // รับ type จาก query params
-    const viewerId = req.user?.userId; // ดึง viewerId จาก req.user
+    const { type } = req.query;
+    const viewerId = req.user?.userId;
 
-    // ดึงรายชื่อผู้ใช้ที่บล็อก viewer (BlockedUsers ที่มี blockedUserId เท่ากับ viewerId)
-    const blockedByRecords = await BlockedUsers.findAll({
-      where: { blockedUserId: viewerId },
-      attributes: ["userId"],
-    });
-    const blockedByList = blockedByRecords.map((record) => record.userId);
+    let blockedByList = [];
+    let blockedList = [];
+    let mutedList = [];
 
-    // ดึงรายชื่อผู้ใช้ที่ viewer (A) บล็อก (BlockedUsers ที่มี userId เท่ากับ viewerId)
-    const blockedRecords = await BlockedUsers.findAll({
-      where: { userId: viewerId },
-      attributes: ["blockedUserId"],
-    });
-    const blockedList = blockedRecords.map((record) => record.blockedUserId);
+    // 🔐 ถ้า login แล้วค่อยดึงข้อมูล block/mute
+    if (viewerId) {
+      const blockedByRecords = await BlockedUsers.findAll({
+        where: { blockedUserId: viewerId },
+        attributes: ["userId"],
+      });
+      blockedByList = blockedByRecords.map((record) => record.userId);
 
-    // รวมรายชื่อทั้งหมดที่ควรจะไม่เห็นโพสต์ (ผู้ที่บล็อกหรือถูกบล็อก)
+      const blockedRecords = await BlockedUsers.findAll({
+        where: { userId: viewerId },
+        attributes: ["blockedUserId"],
+      });
+      blockedList = blockedRecords.map((record) => record.blockedUserId);
+
+      const mutedRecords = await MutedUsers.findAll({
+        where: { userId: viewerId },
+        attributes: ["mutedUserId"],
+      });
+      mutedList = mutedRecords.map((record) => record.mutedUserId);
+    }
+
     const blockedCombined = [...blockedByList, ...blockedList];
-
-    // ดึงรายชื่อผู้ใช้ที่ถูก mute โดย viewer จากตาราง MutedUsers
-    const mutedRecords = await MutedUsers.findAll({
-      where: { userId: viewerId },
-      attributes: ["mutedUserId"],
-    });
-    const mutedList = mutedRecords.map((record) => record.mutedUserId);
-
-    // รวมรายชื่อผู้ใช้ที่ต้องถูกกรองออก (block + mute)
     const exclusionList = [...blockedCombined, ...mutedList];
 
-    // สร้าง whereClause สำหรับโพสต์ที่ไม่ถูกซ่อน
+    // 🔍 base query
     let whereClause = { isHidden: false };
 
     if (type === "following" && viewerId) {
-      // ดึงรายชื่อผู้ใช้ที่ viewer ติดตาม
       const followingRecords = await Follow.findAll({
         where: { followerId: viewerId },
         attributes: ["followingId"],
       });
-      // สร้าง array ของ followingIds แล้วกรองผู้ใช้ที่อยู่ใน exclusionList
-      let followingList = followingRecords
+
+      const followingList = followingRecords
         .map((record) => record.followingId)
         .filter((id) => !exclusionList.includes(id));
 
-      if (followingList.length > 0) {
-        whereClause.userId = followingList;
-      } else {
-        // ถ้าไม่มีคนที่ติดตาม หรือคนที่ติดตามทั้งหมดอยู่ใน exclusionList ให้คืนค่า userId ที่ไม่มีโพสต์
-        whereClause.userId = [0];
-      }
+      whereClause.userId = followingList.length > 0 ? followingList : [0];
     } else {
-      // สำหรับกรณีอื่น ๆ (เช่น หน้า Explore) หากมี exclusionList ให้ไม่ดึงโพสต์ของผู้ใช้เหล่านั้น
       if (exclusionList.length > 0) {
         whereClause.userId = { [Op.notIn]: exclusionList };
       }
     }
 
-    const totalLimit = 30; // จำนวนโพสต์ทั้งหมดที่จะแสดงบนหน้า Explore
-    const trendingLimit = 1; // จำนวนโพสต์ติดเทรนด์ที่ต้องการ
+    const totalLimit = 30;
+    const trendingLimit = 1;
 
     const trendingPosts = await Post.findAll({
       where: whereClause,
       include: [
-        {
-          model: Media,
-          as: "media",
-          attributes: ["mediaUrl", "mediaType"],
-        },
+        { model: Media, as: "media", attributes: ["mediaUrl", "mediaType"] },
         {
           model: User,
           as: "user",
@@ -110,22 +100,10 @@ exports.getAllPosts = async (req, res) => {
             },
           ],
         },
-        {
-          model: Bookmark,
-          as: "bookmarkedByUsers",
-          attributes: ["userId"],
-        },
+        { model: Bookmark, as: "bookmarkedByUsers", attributes: ["userId"] },
         { model: PostLike, as: "likesList", attributes: ["userId"] },
-        {
-          model: Comment,
-          as: "comments",
-          attributes: ["commentId"],
-        },
-        {
-          model: Share,
-          as: "shares",
-          attributes: ["userId"],
-        },
+        { model: Comment, as: "comments", attributes: ["commentId"] },
+        { model: Share, as: "shares", attributes: ["userId"] },
       ],
       order: [
         [
@@ -147,11 +125,7 @@ exports.getAllPosts = async (req, res) => {
         postId: { [Op.notIn]: trendingIds },
       },
       include: [
-        {
-          model: Media,
-          as: "media",
-          attributes: ["mediaUrl", "mediaType"],
-        },
+        { model: Media, as: "media", attributes: ["mediaUrl", "mediaType"] },
         {
           model: User,
           as: "user",
@@ -164,22 +138,10 @@ exports.getAllPosts = async (req, res) => {
             },
           ],
         },
-        {
-          model: Bookmark,
-          as: "bookmarkedByUsers",
-          attributes: ["userId"],
-        },
+        { model: Bookmark, as: "bookmarkedByUsers", attributes: ["userId"] },
         { model: PostLike, as: "likesList", attributes: ["userId"] },
-        {
-          model: Comment,
-          as: "comments",
-          attributes: ["commentId"],
-        },
-        {
-          model: Share,
-          as: "shares",
-          attributes: ["userId"],
-        },
+        { model: Comment, as: "comments", attributes: ["commentId"] },
+        { model: Share, as: "shares", attributes: ["userId"] },
       ],
       order: Sequelize.literal("RAND()"),
       limit: totalLimit - trendingLimit,
