@@ -88,45 +88,36 @@ exports.getUserProfile = async (req, res) => {
 exports.updatePersonalInformation = async (req, res) => {
   try {
     const { userId } = req.params;
-    const {
-      username,
-      email,
-      firstName,
-      lastName,
-      dateOfBirth,
-      gender,
-      profilePic,
-      backgroundImage,
-    } = req.body;
+    const { username, ...restData } = req.body;
 
-    // ค้นหา User
     const user = await User.findOne({ where: { userId } });
-
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // Update เฉพาะข้อมูลที่เกี่ยวข้องในโมเดล User
-    await user.update({
-      username,
-      email,
-      firstName,
-      lastName,
-      dateOfBirth,
-      gender,
-    });
+    // ตรวจสอบ username ซ้ำ
+    if (username !== user.username) {
+      const existingUser = await User.findOne({ where: { username } });
+      if (existingUser) {
+        return res.status(400).json({
+          message: "❗️This username is already taken. Please try another one.",
+        });
+      }
 
-    // ค้นหา UserProfile
-    const userProfile = await UserProfile.findOne({ where: { userId } });
+      // ตรวจสอบระยะเวลาการเปลี่ยน username
+      const diffTime = new Date() - new Date(user.updatedAt);
+      const diffDays = diffTime / (1000 * 60 * 60 * 24);
 
-    // Update เฉพาะข้อมูลที่เกี่ยวข้องในโมเดล UserProfile
-    if (userProfile) {
-      await userProfile.update({
-        profilePic,
-        backgroundImage,
-      });
+      if (diffDays < 14) {
+        return res.status(400).json({
+          message: `❗️You can update your username again in ${Math.ceil(
+            14 - diffDays
+          )} days.`,
+        });
+      }
     }
 
+    await user.update({ username, ...restData });
     res
       .status(200)
       .json({ message: "Personal Information updated successfully." });

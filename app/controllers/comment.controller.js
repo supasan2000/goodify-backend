@@ -106,7 +106,7 @@ exports.getCommentsByPost = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["userId", "firstName", "lastName"],
+          attributes: ["userId", "firstName", "lastName", "username"],
           include: [
             {
               model: UserProfile,
@@ -166,7 +166,7 @@ exports.getCommentById = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["userId", "firstName", "lastName"],
+          attributes: ["userId", "firstName", "lastName", "username"],
           include: [
             {
               model: UserProfile,
@@ -233,7 +233,7 @@ exports.getCommentByIdPublic = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["firstName", "lastName"],
+          attributes: ["firstName", "lastName", "username"],
           include: [
             {
               model: UserProfile,
@@ -443,7 +443,7 @@ exports.fetchReplies = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["userId", "firstName", "lastName"],
+          attributes: ["userId", "firstName", "lastName", "username"],
           include: [
             {
               model: UserProfile,

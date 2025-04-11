@@ -244,7 +244,7 @@ exports.getPostById = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: ["firstName", "lastName"],
+          attributes: ["firstName", "lastName", "username"],
           include: [
             {
               model: UserProfile,
