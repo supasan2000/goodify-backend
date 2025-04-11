@@ -37,4 +37,10 @@ router.get(
   userController.getBlockedUsers
 );
 
+router.delete(
+  "/api/users/:userId",
+  authenticate, // ต้อง login ก่อนลบ
+  userController.deleteAccount
+);
+
 module.exports = router;
