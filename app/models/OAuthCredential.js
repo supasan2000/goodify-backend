@@ -14,6 +14,7 @@ const OAuthCredential = sequelize.define("OAuthCredential", {
       model: "Users",
       key: "userId",
     },
+    onDelete: "CASCADE",
   },
   provider: {
     type: DataTypes.STRING,
