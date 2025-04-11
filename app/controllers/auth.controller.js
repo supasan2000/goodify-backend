@@ -632,6 +632,7 @@ exports.facebookCallback = async (req, res) => {
       lastName: user.lastName,
       username: user.username,
       role: user.role,
+      authProvider: user.authProvider,
       profile: userProfile,
       blockedUsers: blockedUsersRaw.map((b) => b.blockedUserId) || [],
       mutedUsers: mutedUsersRaw.map((m) => m.mutedUserId) || [],
