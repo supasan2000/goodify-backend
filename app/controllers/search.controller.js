@@ -8,6 +8,7 @@ const {
   Comment,
   Share,
   Follow,
+  BlockedUsers,
 } = require("../models");
 const { Op } = require("sequelize");
 
@@ -21,13 +22,41 @@ exports.search = async (req, res) => {
       return res.json({ users: [], posts: [] });
     }
 
-    // 1) ค้นหาผู้ใช้
+    let blockedIds = [];
+    if (me) {
+      // ดึงรายชื่อผู้ใช้ที่บล็อกเรา (BlockedUsers ที่มี blockedUserId เท่ากับ me)
+      const blockedByRecords = await require("../models").BlockedUsers.findAll({
+        where: { blockedUserId: me },
+        attributes: ["userId"],
+      });
+      const blockedByList = blockedByRecords.map((record) => record.userId);
+
+      // ดึงรายชื่อผู้ใช้ที่เราได้บล็อก (BlockedUsers ที่มี userId เท่ากับ me)
+      const blockedRecords = await require("../models").BlockedUsers.findAll({
+        where: { userId: me },
+        attributes: ["blockedUserId"],
+      });
+      const blockedList = blockedRecords.map((record) => record.blockedUserId);
+
+      // รวมรายชื่อผู้ใช้ที่เกี่ยวข้องกับ block
+      blockedIds = [...blockedByList, ...blockedList];
+    }
+
+    // --- ค้นหาผู้ใช้ ---
+    // เพิ่มเงื่อนไขว่า userId ของผู้ใช้ที่ค้นหาต้องไม่อยู่ใน blockedIds
     const users = await User.findAll({
       where: {
-        [Op.or]: [
-          { username: { [Op.like]: `%${query}%` } },
-          { firstName: { [Op.like]: `%${query}%` } },
-          { lastName: { [Op.like]: `%${query}%` } },
+        [Op.and]: [
+          {
+            [Op.or]: [
+              { username: { [Op.like]: `%${query}%` } },
+              { firstName: { [Op.like]: `%${query}%` } },
+              { lastName: { [Op.like]: `%${query}%` } },
+            ],
+          },
+          ...(blockedIds.length
+            ? [{ userId: { [Op.notIn]: blockedIds } }]
+            : []),
         ],
       },
       include: [
@@ -40,48 +69,46 @@ exports.search = async (req, res) => {
       attributes: ["userId", "username", "firstName", "lastName"],
     });
 
-    // 2) Post-processing: เพิ่มสถานะ follow สำหรับผู้ใช้แต่ละคน
-    // ใช้ Promise.all เพื่อให้รอการเช็ค Follow เสร็จครบทุกคนก่อน
+    // 2) เพิ่มสถานะ follow สำหรับผู้ใช้แต่ละคน
     await Promise.all(
       users.map(async (u) => {
-        // ถ้าเป็นบัญชีของตัวเอง
         if (u.userId === me) {
           u.dataValues.isMe = true;
           u.dataValues.isFollowing = false;
           u.dataValues.isRequested = false;
           return;
         }
-
-        // เช็คในตาราง Follows
         const followRecord = await Follow.findOne({
           where: {
             followerId: me,
             followingId: u.userId,
           },
         });
-
         if (followRecord) {
-          // ถ้าเจอเรคคอร์ดในตาราง Follow
           if (followRecord.isApproved) {
             u.dataValues.isFollowing = true;
             u.dataValues.isRequested = false;
           } else {
-            // เคยกด follow แต่ยังไม่อนุมัติ
             u.dataValues.isFollowing = false;
             u.dataValues.isRequested = true;
           }
         } else {
-          // ยังไม่เคยกด follow
           u.dataValues.isFollowing = false;
           u.dataValues.isRequested = false;
         }
       })
     );
 
-    // 3) ค้นหาโพสต์
+    // --- ค้นหาโพสต์ ---
+    // เพิ่มเงื่อนไขใน where clause ให้ content ตรงกับ query และ userId ของโพสต์ต้องไม่อยู่ใน blockedIds
     const posts = await Post.findAll({
       where: {
-        content: { [Op.like]: `%${query}%` },
+        [Op.and]: [
+          { content: { [Op.like]: `%${query}%` } },
+          ...(blockedIds.length
+            ? [{ userId: { [Op.notIn]: blockedIds } }]
+            : []),
+        ],
       },
       include: [
         {
@@ -134,7 +161,6 @@ exports.search = async (req, res) => {
       likeCount: post.likesList.length || 0,
     }));
 
-    // ส่ง users (พร้อม field isMe, isFollowing, isRequested) และ posts กลับไป
     return res.json({ users, posts: formattedPosts });
   } catch (error) {
     console.error("Error in search controller:", error);

@@ -3,7 +3,7 @@ const ReportedPosts = require("../models/ReportedPosts");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
 //const User = require("../models/User");
-const { Op } = require("sequelize");
+const { Op, Sequelize } = require("sequelize");
 const { createNotification } = require("./notification.controller");
 
 const {
@@ -16,35 +16,81 @@ const {
   UserProfile,
   CommentMedia,
   Follow,
+  BlockedUsers,
+  MutedUsers,
 } = require("../models");
+
+function shuffleArray(array) {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
 
 exports.getAllPosts = async (req, res) => {
   try {
-    const { type } = req.query; // ✅ รับ type จาก query params
-    const userId = req.user?.userId; // ✅ ดึง userId จาก req.user
+    const { type } = req.query; // รับ type จาก query params
+    const viewerId = req.user?.userId; // ดึง viewerId จาก req.user
 
+    // ดึงรายชื่อผู้ใช้ที่บล็อก viewer (BlockedUsers ที่มี blockedUserId เท่ากับ viewerId)
+    const blockedByRecords = await BlockedUsers.findAll({
+      where: { blockedUserId: viewerId },
+      attributes: ["userId"],
+    });
+    const blockedByList = blockedByRecords.map((record) => record.userId);
+
+    // ดึงรายชื่อผู้ใช้ที่ viewer (A) บล็อก (BlockedUsers ที่มี userId เท่ากับ viewerId)
+    const blockedRecords = await BlockedUsers.findAll({
+      where: { userId: viewerId },
+      attributes: ["blockedUserId"],
+    });
+    const blockedList = blockedRecords.map((record) => record.blockedUserId);
+
+    // รวมรายชื่อทั้งหมดที่ควรจะไม่เห็นโพสต์ (ผู้ที่บล็อกหรือถูกบล็อก)
+    const blockedCombined = [...blockedByList, ...blockedList];
+
+    // ดึงรายชื่อผู้ใช้ที่ถูก mute โดย viewer จากตาราง MutedUsers
+    const mutedRecords = await MutedUsers.findAll({
+      where: { userId: viewerId },
+      attributes: ["mutedUserId"],
+    });
+    const mutedList = mutedRecords.map((record) => record.mutedUserId);
+
+    // รวมรายชื่อผู้ใช้ที่ต้องถูกกรองออก (block + mute)
+    const exclusionList = [...blockedCombined, ...mutedList];
+
+    // สร้าง whereClause สำหรับโพสต์ที่ไม่ถูกซ่อน
     let whereClause = { isHidden: false };
 
-    // ✅ ถ้าเป็น `following` ให้ดึงโพสต์ของคนที่เราติดตามเท่านั้น
-    if (type === "following" && userId) {
-      const followingIds = await Follow.findAll({
-        where: { followerId: userId },
+    if (type === "following" && viewerId) {
+      // ดึงรายชื่อผู้ใช้ที่ viewer ติดตาม
+      const followingRecords = await Follow.findAll({
+        where: { followerId: viewerId },
         attributes: ["followingId"],
       });
-
-      const followingList = followingIds.map((follow) => follow.followingId);
-
-      console.log("🔍 Following List:", followingList); // ✅ ตรวจสอบผลลัพธ์
+      // สร้าง array ของ followingIds แล้วกรองผู้ใช้ที่อยู่ใน exclusionList
+      let followingList = followingRecords
+        .map((record) => record.followingId)
+        .filter((id) => !exclusionList.includes(id));
 
       if (followingList.length > 0) {
-        whereClause.userId = followingList; // ✅ ถ้ามีคนที่ follow ให้ดึงโพสต์จากคนเหล่านั้น
+        whereClause.userId = followingList;
       } else {
-        whereClause.userId = [0]; // ❗️ ถ้าไม่มีคนที่ follow คืนค่า userId ที่ไม่มีโพสต์
+        // ถ้าไม่มีคนที่ติดตาม หรือคนที่ติดตามทั้งหมดอยู่ใน exclusionList ให้คืนค่า userId ที่ไม่มีโพสต์
+        whereClause.userId = [0];
+      }
+    } else {
+      // สำหรับกรณีอื่น ๆ (เช่น หน้า Explore) หากมี exclusionList ให้ไม่ดึงโพสต์ของผู้ใช้เหล่านั้น
+      if (exclusionList.length > 0) {
+        whereClause.userId = { [Op.notIn]: exclusionList };
       }
     }
 
-    // ✅ ดึงโพสต์ตามเงื่อนไข whereClause
-    const posts = await Post.findAll({
+    const totalLimit = 30; // จำนวนโพสต์ทั้งหมดที่จะแสดงบนหน้า Explore
+    const trendingLimit = 1; // จำนวนโพสต์ติดเทรนด์ที่ต้องการ
+
+    const trendingPosts = await Post.findAll({
       where: whereClause,
       include: [
         {
@@ -81,14 +127,67 @@ exports.getAllPosts = async (req, res) => {
           attributes: ["userId"],
         },
       ],
-      order: [["createdAt", "DESC"]],
+      order: [
+        [
+          Sequelize.literal(
+            `(SELECT COUNT(*) FROM PostLikes AS likes WHERE likes.postId = Post.postId)`
+          ),
+          "DESC",
+        ],
+      ],
+      limit: trendingLimit,
     });
 
-    // ✅ ตรวจสอบโพสต์ที่ถูกคืนมา
-    console.log("🔎 Posts Count:", posts.length);
+    const trendingPostsShuffled = shuffleArray(trendingPosts);
+    const trendingIds = trendingPosts.map((post) => post.postId);
 
-    // ✅ เพิ่มการนับจำนวน likes, comments, shares, bookmarks
-    const formattedPosts = posts.map((post) => ({
+    const otherPosts = await Post.findAll({
+      where: {
+        ...whereClause,
+        postId: { [Op.notIn]: trendingIds },
+      },
+      include: [
+        {
+          model: Media,
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+        {
+          model: User,
+          as: "user",
+          attributes: ["userId", "username", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
+        },
+        {
+          model: Bookmark,
+          as: "bookmarkedByUsers",
+          attributes: ["userId"],
+        },
+        { model: PostLike, as: "likesList", attributes: ["userId"] },
+        {
+          model: Comment,
+          as: "comments",
+          attributes: ["commentId"],
+        },
+        {
+          model: Share,
+          as: "shares",
+          attributes: ["userId"],
+        },
+      ],
+      order: Sequelize.literal("RAND()"),
+      limit: totalLimit - trendingLimit,
+    });
+
+    const allPosts = [...trendingPostsShuffled, ...otherPosts];
+
+    const formattedPosts = allPosts.map((post) => ({
       ...post.toJSON(),
       bookmarkCount: post.bookmarkedByUsers.length || 0,
       commentCount: post.comments.length || 0,
@@ -437,19 +536,60 @@ exports.updatePost = async (req, res) => {
   }
 };
 
-exports.hidePost = async (req, res) => {
+exports.toggleHidePost = async (req, res) => {
   try {
     const { id } = req.params;
     const post = await Post.findByPk(id);
-
     if (!post) {
       return res.status(404).json({ message: "Post not found" });
     }
-
-    post.isHidden = true;
+    // Toggle isHidden value
+    post.isHidden = !post.isHidden;
     await post.save();
 
-    res.status(200).json({ message: "Post hidden successfully", post });
+    // Query post ใหม่พร้อม associations (เหมือนใน fetchPostsByUser หรือ getAllPosts)
+    const updatedPost = await Post.findByPk(id, {
+      include: [
+        {
+          model: Media,
+          as: "media",
+          attributes: ["mediaUrl", "mediaType"],
+        },
+        {
+          model: User,
+          as: "user",
+          attributes: ["userId", "username", "firstName", "lastName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["profilePic"],
+            },
+          ],
+        },
+        {
+          model: Bookmark,
+          as: "bookmarkedByUsers",
+          attributes: ["userId"],
+        },
+        { model: PostLike, as: "likesList", attributes: ["userId"] },
+        {
+          model: Comment,
+          as: "comments",
+          attributes: ["commentId"],
+        },
+        {
+          model: Share,
+          as: "shares",
+          attributes: ["userId"],
+        },
+      ],
+    });
+
+    res.status(200).json({
+      message: `Post ${post.isHidden ? "hidden" : "unhidden"} successfully`,
+      post: updatedPost,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -624,9 +764,31 @@ exports.getPostsByUserId = async (req, res) => {
   }
 };
 
+async function getBlockedCombined(viewerId) {
+  if (!viewerId) return [];
+  // ดึงรายชื่อผู้ใช้ที่บล็อก viewer
+  const blockedByRecords = await BlockedUsers.findAll({
+    where: { blockedUserId: viewerId },
+    attributes: ["userId"],
+  });
+  const blockedByList = blockedByRecords.map((record) => record.userId);
+
+  // ดึงรายชื่อผู้ใช้ที่ viewer บล็อก
+  const blockedRecords = await BlockedUsers.findAll({
+    where: { userId: viewerId },
+    attributes: ["blockedUserId"],
+  });
+  const blockedList = blockedRecords.map((record) => record.blockedUserId);
+
+  // รวมรายชื่อทั้งสองด้าน
+  return [...blockedByList, ...blockedList];
+}
+
 exports.getSharedPostsByUser = async (req, res) => {
   try {
     const { userId } = req.params;
+    const viewerId = userId; // viewer ที่กำลังเข้าดู
+    const blockedCombined = await getBlockedCombined(viewerId);
 
     const shares = await Share.findAll({
       where: { userId, postId: { [Op.ne]: null } },
@@ -674,7 +836,13 @@ exports.getSharedPostsByUser = async (req, res) => {
       order: [["createdAt", "DESC"]],
     });
 
-    const formattedShares = shares.map((share) => {
+    // กรองโพสต์ที่มาจากผู้ใช้ที่อยู่ใน blockedCombined
+    const filteredShares = shares.filter((share) => {
+      // เช็คว่าเจ้าของโพสต์ที่แชร์ (sharedPost.user.userId) อยู่ใน blockedCombined หรือไม่
+      return !blockedCombined.includes(share.sharedPost.user.userId);
+    });
+
+    const formattedShares = filteredShares.map((share) => {
       const post = share.sharedPost.toJSON();
 
       return {
@@ -702,6 +870,8 @@ exports.getSharedPostsByUser = async (req, res) => {
 exports.getBookmarkedPostsByUser = async (req, res) => {
   try {
     const { userId } = req.params;
+    const viewerId = userId; // viewer ที่กำลังเข้าดู
+    const blockedCombined = await getBlockedCombined(viewerId);
 
     const bookmarks = await Bookmark.findAll({
       where: { userId },
@@ -741,7 +911,12 @@ exports.getBookmarkedPostsByUser = async (req, res) => {
       order: [["createdAt", "DESC"]],
     });
 
-    const formattedBookmarks = bookmarks.map((bookmark) => {
+    // กรองโพสต์ที่มาจากผู้ใช้ที่อยู่ใน blockedCombined
+    const filteredBookmarks = bookmarks.filter((bookmark) => {
+      return !blockedCombined.includes(bookmark.post.user.userId);
+    });
+
+    const formattedBookmarks = filteredBookmarks.map((bookmark) => {
       const post = bookmark.post.toJSON();
 
       return {

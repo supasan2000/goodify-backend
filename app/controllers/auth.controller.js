@@ -8,9 +8,91 @@ const sendEmail = require("../utils/emailService");
 const UserSession = require("../models/UserSession");
 const UserProfile = require("../models/UserProfile");
 const Follow = require("../models/Follow");
+const { BlockedUsers, MutedUsers } = require("../models");
 
 const isProduction =
   process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
+
+exports.getMe = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const user = await User.findOne({
+      where: { userId },
+      include: [
+        { model: UserProfile, as: "profile" },
+        {
+          model: Follow,
+          as: "followersList",
+          attributes: ["followerId"],
+          where: { isApproved: true },
+          required: false,
+        },
+        {
+          model: Follow,
+          as: "followingList",
+          attributes: ["followingId"],
+          where: { isApproved: true },
+          required: false,
+        },
+        {
+          model: BlockedUsers,
+          as: "blockedUsers",
+          attributes: ["blockedUserId"],
+        },
+        {
+          model: MutedUsers,
+          as: "mutedUsers",
+          attributes: ["mutedUserId"],
+        },
+      ],
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found." });
+    }
+
+    const requestedFollows = await Follow.findAll({
+      where: { followerId: userId, isApproved: false },
+      attributes: ["followingId"],
+    });
+    const incomingFollowRequests = await Follow.findAll({
+      where: { followingId: userId, isApproved: false },
+      attributes: ["followerId"],
+    });
+
+    const userData = {
+      userId: user.userId,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      username: user.username,
+      role: user.role,
+      profile: user.profile,
+      following: user.followingList
+        ? user.followingList.map((f) => f.followingId)
+        : [],
+      followers: user.followersList
+        ? user.followersList.map((f) => f.followerId)
+        : [],
+      requested: requestedFollows
+        ? requestedFollows.map((f) => f.followingId)
+        : [],
+      requestedByOthers: incomingFollowRequests
+        ? incomingFollowRequests.map((f) => f.followerId)
+        : [],
+      blockedUsers: user.blockedUsers
+        ? user.blockedUsers.map((b) => b.blockedUserId)
+        : [],
+      mutedUsers: user.mutedUsers
+        ? user.mutedUsers.map((m) => m.mutedUserId)
+        : [],
+    };
+
+    res.status(200).json(userData);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
 
 exports.register = async (req, res) => {
   try {
@@ -123,86 +205,116 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ where: { email } });
-    if (!user) {
+    // ดึง user พร้อม association ทั้งหมด
+    const userWithAssociations = await User.findOne({
+      where: { email },
+      include: [
+        { model: UserProfile, as: "profile" },
+        {
+          model: Follow,
+          as: "followersList",
+          attributes: ["followerId"],
+          where: { isApproved: true },
+          required: false,
+        },
+        {
+          model: Follow,
+          as: "followingList",
+          attributes: ["followingId"],
+          where: { isApproved: true },
+          required: false,
+        },
+        {
+          model: BlockedUsers,
+          as: "blockedUsers",
+          attributes: ["blockedUserId"],
+        },
+        {
+          model: MutedUsers,
+          as: "mutedUsers",
+          attributes: ["mutedUserId"],
+        },
+      ],
+    });
+
+    if (!userWithAssociations) {
       return res.status(404).json({ message: "User not found." });
     }
 
-    const following = await Follow.findAll({
-      where: { followerId: user.userId, isApproved: true },
-      attributes: ["followingId"],
-    });
-
-    const followers = await Follow.findAll({
-      where: { followingId: user.userId, isApproved: true },
-      attributes: ["followerId"],
-    });
-
-    const requestedFollows = await Follow.findAll({
-      where: { followerId: user.userId, isApproved: false },
-      attributes: ["followingId"],
-    });
-
-    const incomingFollowRequests = await Follow.findAll({
-      where: { followingId: user.userId, isApproved: false },
-      attributes: ["followerId"],
-    });
-
-    const isPasswordValid = await bcrypt.compare(password, user.password);
+    // ตรวจสอบรหัสผ่าน
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      userWithAssociations.password
+    );
     if (!isPasswordValid) {
       return res.status(401).json({ message: "Invalid password." });
     }
 
-    const userProfile = await UserProfile.findOne({
-      where: { userId: user.userId },
+    // ดึงข้อมูล requested follows และ incoming follow requests เพิ่มเติม
+    const requestedFollows = await Follow.findAll({
+      where: { followerId: userWithAssociations.userId, isApproved: false },
+      attributes: ["followingId"],
+    });
+    const incomingFollowRequests = await Follow.findAll({
+      where: { followingId: userWithAssociations.userId, isApproved: false },
+      attributes: ["followerId"],
     });
 
+    // สร้าง access token
     const accessToken = jwt.sign(
-      { userId: user.userId, role: user.role },
+      { userId: userWithAssociations.userId, role: userWithAssociations.role },
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
 
+    // สร้าง refresh token
     const refreshToken = jwt.sign(
-      { userId: user.userId, role: user.role },
+      { userId: userWithAssociations.userId, role: userWithAssociations.role },
       process.env.REFRESH_TOKEN_SECRET,
       { expiresIn: "7d" }
     );
 
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 DAYS
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 วัน
 
+    // สร้าง session สำหรับ user
     await UserSession.create({
-      userId: user.userId,
+      userId: userWithAssociations.userId,
       refreshToken,
       expiresAt,
       deviceInfo: req.headers["user-agent"] || "unknown",
     });
 
+    // ตั้ง cookie สำหรับ refresh token
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: isProduction, //HTTPS => true
+      secure: isProduction,
       sameSite: isProduction ? "none" : "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
+    // สร้าง userData ที่จะส่งกลับไปยัง FE
+    const userData = {
+      userId: userWithAssociations.userId,
+      email: userWithAssociations.email,
+      firstName: userWithAssociations.firstName,
+      lastName: userWithAssociations.lastName,
+      username: userWithAssociations.username,
+      role: userWithAssociations.role,
+      profile: userWithAssociations.profile,
+      following: userWithAssociations.followingList.map((f) => f.followingId),
+      followers: userWithAssociations.followersList.map((f) => f.followerId),
+      requested: requestedFollows.map((f) => f.followingId),
+      requestedByOthers: incomingFollowRequests.map((f) => f.followerId),
+      blockedUsers:
+        userWithAssociations.blockedUsers?.map((b) => b.blockedUserId) || [],
+      mutedUsers:
+        userWithAssociations.mutedUsers?.map((m) => m.mutedUserId) || [],
+    };
+
     res.status(200).json({
       message: "Login successful",
       accessToken,
-      user: {
-        userId: user.userId,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        username: user.username,
-        role: user.role,
-        profile: userProfile,
-        following: following.map((f) => f.followingId),
-        followers: followers.map((f) => f.followerId),
-        requested: requestedFollows.map((f) => f.followingId),
-        requestedByOthers: incomingFollowRequests.map((f) => f.followerId),
-        blockedUsers: [],
-        mutedUsers: [],
-      },
+      user: userData,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -370,10 +482,12 @@ exports.googleCallback = async (req, res) => {
   try {
     const user = req.user;
 
+    // ดึงข้อมูลโปรไฟล์พร้อม association blockedUsers และ mutedUsers
     const userProfile = await UserProfile.findOne({
       where: { userId: user.userId },
     });
 
+    // ดึงข้อมูล follows, requested follows ตามที่คุณมีอยู่
     const followingRaw = await Follow.findAll({
       where: { followerId: user.userId, isApproved: true },
       attributes: ["followingId"],
@@ -394,6 +508,7 @@ exports.googleCallback = async (req, res) => {
       attributes: ["followerId"],
     });
 
+    // สร้าง access token และ refresh token
     const accessToken = jwt.sign(
       { userId: user.userId, role: user.role },
       process.env.JWT_SECRET,
@@ -407,6 +522,7 @@ exports.googleCallback = async (req, res) => {
     );
 
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 วัน
+
     await UserSession.create({
       userId: user.userId,
       refreshToken,
@@ -421,6 +537,18 @@ exports.googleCallback = async (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
+    // ดึงข้อมูล blockedUsers และ mutedUsers ผ่าน model ที่ association ใน User model
+    // สมมติว่า BlockedUsers และ MutedUsers ได้ถูกเชื่อมโยงกับ User ด้วย alias 'blockedUsers' และ 'mutedUsers'
+    const blockedUsersRaw = await BlockedUsers.findAll({
+      where: { userId: user.userId },
+      attributes: ["blockedUserId"],
+    });
+    const mutedUsersRaw = await MutedUsers.findAll({
+      where: { userId: user.userId },
+      attributes: ["mutedUserId"],
+    });
+
+    // สร้าง userData ที่รวมข้อมูล blockedUsers และ mutedUsers จริง ๆ จาก DB
     const userData = {
       userId: user.userId,
       email: user.email,
@@ -433,8 +561,8 @@ exports.googleCallback = async (req, res) => {
       followers: followersRaw.map((f) => f.followerId),
       requested: requestedRaw.map((f) => f.followingId),
       requestedByOthers: incomingRaw.map((f) => f.followerId),
-      blockedUsers: [],
-      mutedUsers: [],
+      blockedUsers: blockedUsersRaw.map((b) => b.blockedUserId) || [],
+      mutedUsers: mutedUsersRaw.map((m) => m.mutedUserId) || [],
     };
 
     const queryParams = new URLSearchParams({
@@ -454,27 +582,25 @@ exports.facebookCallback = async (req, res) => {
   try {
     const user = req.user;
 
-    // (ถ้าคุณมี model UserProfile, Follow, หรือสิ่งอื่นๆ ให้รวมข้อมูลตาม Google callback ด้วย)
     const userProfile = await UserProfile.findOne({
       where: { userId: user.userId },
     });
 
-    // สร้าง access token (JWT)
+    // สร้าง access token และ refresh token
     const accessToken = jwt.sign(
       { userId: user.userId, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
 
-    // สร้าง refresh token
     const refreshToken = jwt.sign(
       { userId: user.userId, role: user.role },
       process.env.REFRESH_TOKEN_SECRET,
       { expiresIn: "7d" }
     );
 
-    // บันทึก session (ตัวอย่างเช่นการบันทึกใน UserSession)
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
     await UserSession.create({
       userId: user.userId,
       refreshToken,
@@ -482,7 +608,6 @@ exports.facebookCallback = async (req, res) => {
       deviceInfo: req.headers["user-agent"] || "unknown",
     });
 
-    // ตั้ง cookie สำหรับ refresh token
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -490,7 +615,16 @@ exports.facebookCallback = async (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    // เตรียมข้อมูลผู้ใช้เพื่อส่งกลับ
+    // ดึงข้อมูล blockedUsers และ mutedUsers สำหรับ user นี้
+    const blockedUsersRaw = await BlockedUsers.findAll({
+      where: { userId: user.userId },
+      attributes: ["blockedUserId"],
+    });
+    const mutedUsersRaw = await MutedUsers.findAll({
+      where: { userId: user.userId },
+      attributes: ["mutedUserId"],
+    });
+
     const userData = {
       userId: user.userId,
       email: user.email,
@@ -499,19 +633,48 @@ exports.facebookCallback = async (req, res) => {
       username: user.username,
       role: user.role,
       profile: userProfile,
-      // หากมีข้อมูลอื่น ๆ ที่ต้องการส่งกลับ ก็เพิ่มได้ที่นี่
+      blockedUsers: blockedUsersRaw.map((b) => b.blockedUserId) || [],
+      mutedUsers: mutedUsersRaw.map((m) => m.mutedUserId) || [],
     };
 
-    // สร้าง query parameters สำหรับ redirect ไปที่ frontend
     const queryParams = new URLSearchParams({
       accessToken,
       user: JSON.stringify(userData),
     });
 
-    // เปลี่ยน URL นี้ให้ตรงกับ FRONTEND_URL ของคุณ
     res.redirect(
       `${process.env.FRONTEND_URL}/oauth/callback?${queryParams.toString()}`
     );
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.facebookRegister = async (req, res) => {
+  try {
+    const { firstName, lastName, username, dateOfBirth, gender } = req.body;
+
+    const userId = req.user.userId; // req.user มาจาก passport facebook callback -> JWT ที่ FE ส่งมา
+
+    const user = await User.findOne({ where: { userId } });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const existingUsername = await User.findOne({ where: { username } });
+    if (existingUsername) {
+      return res.status(400).json({ message: "Username is already taken" });
+    }
+
+    user.firstName = firstName;
+    user.lastName = lastName;
+    user.username = username;
+    user.dateOfBirth = dateOfBirth;
+    user.gender = gender;
+    await user.save();
+
+    res.status(200).json({ message: "Facebook user registered successfully" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

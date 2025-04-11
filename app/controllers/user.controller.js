@@ -1,5 +1,9 @@
 const MutedUsers = require("../models/MutedUsers");
 const BlockedUsers = require("../models/BlockedUsers");
+const Follow = require("../models/Follow");
+const User = require("../models/User");
+const UserProfile = require("../models/UserProfile");
+const { Op, Sequelize } = require("sequelize");
 
 exports.muteUser = async (req, res) => {
   try {
@@ -20,11 +24,31 @@ exports.muteUser = async (req, res) => {
   }
 };
 
+exports.unmuteUser = async (req, res) => {
+  try {
+    const { userId } = req.body; // รับ userId จาก req.body (หรือถ้ามี authentication middleware ให้ใช้ req.user)
+    const { mutedUserId } = req.params; // รับ mutedUserId จาก req.params
+
+    const muteRecord = await MutedUsers.findOne({
+      where: { userId, mutedUserId },
+    });
+    if (!muteRecord) {
+      return res.status(404).json({ message: "Mute record not found." });
+    }
+
+    await muteRecord.destroy();
+    res.status(200).json({ message: "User unmuted successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 exports.blockUser = async (req, res) => {
   try {
     const { userId } = req.body;
     const { blockedUserId } = req.params;
 
+    // ตรวจสอบว่ามีการ block อยู่แล้วหรือไม่
     const existingBlock = await BlockedUsers.findOne({
       where: { userId, blockedUserId },
     });
@@ -32,8 +56,22 @@ exports.blockUser = async (req, res) => {
       return res.status(400).json({ message: "User already blocked." });
     }
 
+    // สร้าง record block
     const block = await BlockedUsers.create({ userId, blockedUserId });
-    res.status(201).json({ message: "User blocked successfully", block });
+
+    // Unfollow: ลบความสัมพันธ์การติดตามของผู้ใช้ที่ login กับผู้ใช้ที่ถูกบล็อก
+    await Follow.destroy({
+      where: {
+        [Op.or]: [
+          { followerId: userId, followingId: blockedUserId },
+          { followerId: blockedUserId, followingId: userId },
+        ],
+      },
+    });
+
+    res
+      .status(201)
+      .json({ message: "User blocked and unfollowed successfully", block });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -53,6 +91,47 @@ exports.unblockUser = async (req, res) => {
 
     await block.destroy();
     res.status(200).json({ message: "User unblocked successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// controllers/user.controller.js
+exports.getBlockedUsers = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const user = await User.findByPk(userId, {
+      include: [
+        {
+          model: BlockedUsers,
+          as: "blockedUsers",
+          include: [
+            {
+              model: User,
+              as: "blockedUser",
+              attributes: ["userId", "username"], // เอาแค่ field ที่อยู่ใน User table
+              include: [
+                {
+                  model: UserProfile, // Join ไป UserProfile
+                  as: "profile", // ตั้ง alias ตาม relation ที่ตั้งไว้
+                  attributes: ["profilePic", "bio"],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // map ให้เหลือแค่ user ที่ถูก block
+    const blockedUsers = user.blockedUsers.map((b) => b.blockedUser);
+
+    res.status(200).json(blockedUsers);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

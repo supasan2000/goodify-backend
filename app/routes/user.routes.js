@@ -1,14 +1,40 @@
 const express = require("express");
 const router = express.Router();
+const authenticate = require("../middleware/authenticate");
 const userController = require("../controllers/user.controller");
 
 // POST Mute a user
-router.post("/api/users/:mutedUserId/mute", userController.muteUser);
+router.post(
+  "/api/users/:mutedUserId/mute",
+  authenticate,
+  userController.muteUser
+);
+
+// DELETE Unmute a user
+router.delete(
+  "/api/users/:mutedUserId/mute",
+  authenticate,
+  userController.unmuteUser
+);
 
 // POST Block a user
-router.post("/api/users/:blockedUserId/block", userController.blockUser);
+router.post(
+  "/api/users/:blockedUserId/block",
+  authenticate,
+  userController.blockUser
+);
 
 // DELETE Unblock a user
-router.delete("/api/users/:blockedUserId/block", userController.unblockUser);
+router.delete(
+  "/api/users/:blockedUserId/block",
+  authenticate,
+  userController.unblockUser
+);
+
+router.get(
+  "/api/users/:userId/blocked-users",
+  authenticate,
+  userController.getBlockedUsers
+);
 
 module.exports = router;

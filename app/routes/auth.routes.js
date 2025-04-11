@@ -4,10 +4,12 @@ const validateRegister = require("../middleware/validateRegister");
 const validateLogin = require("../middleware/validateLogin");
 const checkVerified = require("../middleware/checkVerified");
 const passport = require("../configs/passport");
-const verifyToken = require("../middleware/verifyToken");
+const authenticate = require("../middleware/authenticate");
 const jwt = require("jsonwebtoken");
 
 const router = express.Router();
+
+router.get("/api/users/me", authenticate, controller.getMe);
 
 //Register
 router.post("/api/auth/register", validateRegister, controller.register);
@@ -46,6 +48,12 @@ router.get(
   "/api/auth/oauth/facebook/callback",
   passport.authenticate("facebook", { session: false }),
   controller.facebookCallback
+);
+
+router.post(
+  "/api/auth/facebook/register",
+  authenticate,
+  controller.facebookRegister
 );
 
 module.exports = router;

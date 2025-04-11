@@ -15,7 +15,11 @@ router.put("/api/posts/:id", authenticate, postController.updatePost);
 
 router.delete("/api/posts/:id", authenticate, postController.deletePost);
 
-router.put("/api/posts/:id/hide", authenticate, postController.hidePost);
+router.put(
+  "/api/posts/:id/toggleHide",
+  authenticate,
+  postController.toggleHidePost
+);
 
 router.put(
   "/api/posts/:id/commenting",
