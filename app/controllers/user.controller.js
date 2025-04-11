@@ -139,7 +139,7 @@ exports.getBlockedUsers = async (req, res) => {
 
 exports.deleteAccount = async (req, res) => {
   try {
-    const userId = req.params;
+    const { userId } = req.params;
     const { reason } = req.body; // รับ userId และ reason ที่ FE ส่งมา
 
     const user = await User.findByPk(userId);
