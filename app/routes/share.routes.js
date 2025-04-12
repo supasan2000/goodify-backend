@@ -10,4 +10,9 @@ router.post("/api/shares/toggle/comment", shareController.toggleCommentShare);
 // ✅ ดึงสถานะการแชร์และจำนวนแชร์ (สำหรับ Post หรือ Comment)
 router.get("/api/shares/status", shareController.getShareStatus);
 
+router.get(
+  "/api/shares/comments/:userId",
+  shareController.getSharedCommentsByUser
+);
+
 module.exports = router;

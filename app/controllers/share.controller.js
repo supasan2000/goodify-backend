@@ -1,4 +1,14 @@
-const { Share, User, Post, Comment, CommentShare } = require("../models");
+const {
+  Share,
+  User,
+  Post,
+  Comment,
+  CommentShare,
+  CommentMedia,
+  UserProfile,
+  CommentLike,
+  CommentBookmark,
+} = require("../models");
 const { createNotification } = require("./notification.controller");
 
 // ✅ Toggle แชร์ (Post)
@@ -116,6 +126,75 @@ exports.toggleCommentShare = async (req, res) => {
       shareCount,
       commentShares: updatedShares, // ✅ ส่งค่า `commentShares` กลับไปให้ Redux
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getSharedCommentsByUser = async (req, res) => {
+  const { userId } = req.params;
+
+  try {
+    const sharedComments = await CommentShare.findAll({
+      where: { userId },
+      order: [["createdAt", "DESC"]],
+      include: [
+        {
+          model: Comment,
+          as: "sharedComment",
+          attributes: [
+            "commentId",
+            "postId",
+            "content",
+            "userId",
+            "parentCommentId",
+            "createdAt",
+            "updatedAt",
+          ],
+          include: [
+            {
+              model: User,
+              as: "user",
+              attributes: ["userId", "username", "firstName"],
+              include: [
+                {
+                  model: UserProfile,
+                  as: "profile",
+                  attributes: ["profilePic"],
+                },
+              ],
+            },
+            {
+              model: CommentLike,
+              as: "likesList",
+              attributes: ["userId"],
+            },
+            {
+              model: CommentBookmark,
+              as: "commentBookmarks",
+              attributes: ["userId"],
+            },
+            {
+              model: CommentShare,
+              as: "commentShares",
+              attributes: ["userId"],
+            },
+            {
+              model: Comment,
+              as: "replies",
+              attributes: ["commentId"],
+            },
+            {
+              model: Post,
+              as: "post",
+              attributes: ["isCommentingEnabled"],
+            },
+          ],
+        },
+      ],
+    });
+
+    res.status(200).json(sharedComments);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
