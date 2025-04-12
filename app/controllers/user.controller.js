@@ -154,3 +154,43 @@ exports.deleteAccount = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.getMutedUsers = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const user = await User.findByPk(userId, {
+      include: [
+        {
+          model: MutedUsers,
+          as: "mutedUsers", // ตรวจสอบให้ตรงกับ association ที่ตั้งไว้ใน Model
+          include: [
+            {
+              model: User, // ให้ join กับตาราง User
+              as: "mutedUser", // alias สำหรับ muted user (ต้องสอดคล้องกับ Model)
+              attributes: ["userId", "username"],
+              include: [
+                {
+                  model: UserProfile,
+                  as: "profile",
+                  attributes: ["profilePic", "bio"],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found." });
+    }
+
+    // map ให้เหลือแค่ user ที่ถูก mute
+    const mutedUsers = user.mutedUsers.map((m) => m.mutedUser);
+
+    res.status(200).json(mutedUsers);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};

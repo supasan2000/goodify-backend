@@ -8,7 +8,7 @@ const sendEmail = require("../utils/emailService");
 const UserSession = require("../models/UserSession");
 const UserProfile = require("../models/UserProfile");
 const Follow = require("../models/Follow");
-const { BlockedUsers, MutedUsers } = require("../models");
+const { BlockedUsers, MutedUsers, FcmToken } = require("../models");
 
 const isProduction =
   process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
@@ -453,6 +453,7 @@ exports.refresh = async (req, res) => {
 exports.logout = async (req, res) => {
   try {
     const { refreshToken } = req.cookies;
+    const { fcmToken } = req.body;
 
     if (!refreshToken) {
       return res.status(400).json({ message: "No refresh token provided" });
@@ -464,6 +465,13 @@ exports.logout = async (req, res) => {
     }
 
     await session.destroy();
+
+    if (fcmToken) {
+      await FcmToken.destroy({
+        where: { token: fcmToken, userId: session.userId },
+      });
+      console.log("FCM Token removed from DB:", fcmToken);
+    }
 
     res.clearCookie("refreshToken", {
       httpOnly: true,

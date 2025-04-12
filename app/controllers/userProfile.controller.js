@@ -88,7 +88,8 @@ exports.getUserProfile = async (req, res) => {
 exports.updatePersonalInformation = async (req, res) => {
   try {
     const { userId } = req.params;
-    const { username, ...restData } = req.body;
+    // แยกเอา username กับ bio ออกจากข้อมูล request body
+    const { username, bio, ...restData } = req.body;
 
     const user = await User.findOne({ where: { userId } });
     if (!user) {
@@ -117,7 +118,19 @@ exports.updatePersonalInformation = async (req, res) => {
       }
     }
 
+    // อัปเดตข้อมูลในโมเดล User
     await user.update({ username, ...restData });
+
+    // อัปเดตข้อมูลในโมเดล UserProfile สำหรับ bio
+    const userProfile = await UserProfile.findOne({ where: { userId } });
+    if (userProfile) {
+      // ถ้ามีอยู่แล้วให้ update bio
+      await userProfile.update({ bio });
+    } else {
+      // ถ้ายังไม่มี profile ก็อาจจะสร้างใหม่
+      await UserProfile.create({ userId, bio });
+    }
+
     res
       .status(200)
       .json({ message: "Personal Information updated successfully." });

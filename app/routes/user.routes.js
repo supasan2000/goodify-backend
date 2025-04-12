@@ -43,4 +43,10 @@ router.delete(
   userController.deleteAccount
 );
 
+router.get(
+  "/api/users/:userId/muted-users",
+  authenticate,
+  userController.getMutedUsers
+);
+
 module.exports = router;
