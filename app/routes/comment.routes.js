@@ -28,4 +28,17 @@ router.post("/api/comments/:commentId/replies", commentController.createReply);
 
 router.get("/api/comments/:commentId/replies", commentController.fetchReplies);
 
+router.post(
+  "/api/comments/:commentId/report",
+  authenticate,
+  commentController.createReportedComment
+);
+
+// ดึง Report Comment ทั้งหมด (ไว้ให้ Admin ดู)
+router.get(
+  "/api/admin/reported-comments",
+  authenticate,
+  commentController.getAllReportedComments
+);
+
 module.exports = router;

@@ -493,3 +493,55 @@ exports.fetchReplies = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+
+exports.createReportedComment = async (req, res) => {
+  try {
+    const { commentId } = req.params;
+    const { userId, reason } = req.body;
+
+    if (!reason) {
+      return res.status(400).json({ message: "Reason is required" });
+    }
+
+    const comment = await Comment.findByPk(commentId);
+    if (!comment) {
+      return res.status(404).json({ message: "Comment not found" });
+    }
+
+    const report = await ReportedComments.create({
+      commentId,
+      reportedBy: userId,
+      reason,
+    });
+
+    res.status(201).json({ message: "Report submitted successfully", report });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+exports.getAllReportedComments = async (req, res) => {
+  try {
+    const reports = await ReportedComments.findAll({
+      include: [
+        {
+          model: Comment,
+          as: "reportedComment",
+          include: [
+            { model: User, as: "user", attributes: ["userId", "username"] },
+          ],
+        },
+        {
+          model: User,
+          as: "reporter",
+          attributes: ["userId", "username"],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    res.status(200).json(reports);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};

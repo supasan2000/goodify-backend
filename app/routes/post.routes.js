@@ -4,8 +4,8 @@ const postController = require("../controllers/post.controller");
 const authenticate = require("../middleware/authenticate");
 
 router.get("/api/posts", authenticate, postController.getAllPosts);
-router.get("/api/public/posts", postController.getAllPosts);
 
+//router.get("/api/public/posts", postController.getAllPosts);
 router.get("/api/public/posts", postController.getAllPostsPublic);
 
 router.get("/api/posts/:postId", authenticate, postController.getPostById);

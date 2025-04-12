@@ -19,6 +19,7 @@ const FcmToken = require("./FcmToken");
 const UserSetting = require("./UserSetting");
 const Bestie = require("./Bestie");
 const Media = require("./Media");
+const ReportedComments = require("./ReportedComments");
 
 // User และ Post Relationship
 User.hasMany(Post, {
@@ -288,6 +289,19 @@ User.belongsToMany(User, {
 Post.hasMany(Media, { foreignKey: "postId", as: "media" });
 Media.belongsTo(Post, { foreignKey: "postId", as: "post" });
 
+// Reported Comments Relationship
+User.hasMany(ReportedComments, {
+  foreignKey: "reportedBy",
+  as: "reportedComments",
+});
+ReportedComments.belongsTo(User, { foreignKey: "reportedBy", as: "reporter" });
+
+Comment.hasMany(ReportedComments, { foreignKey: "commentId", as: "reports" });
+ReportedComments.belongsTo(Comment, {
+  foreignKey: "commentId",
+  as: "reportedComment",
+});
+
 module.exports = {
   sequelize,
   User,
@@ -295,6 +309,7 @@ module.exports = {
   Follow,
   Share,
   ReportedPosts,
+  ReportedComments,
   MutedUsers,
   BlockedUsers,
   PostLike,

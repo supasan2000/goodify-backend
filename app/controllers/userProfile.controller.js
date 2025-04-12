@@ -89,7 +89,8 @@ exports.updatePersonalInformation = async (req, res) => {
   try {
     const { userId } = req.params;
     // แยกเอา username กับ bio ออกจากข้อมูล request body
-    const { username, bio, ...restData } = req.body;
+    const { username, bio, profilePic, backgroundImage, ...restData } =
+      req.body;
 
     const user = await User.findOne({ where: { userId } });
     if (!user) {
@@ -104,18 +105,22 @@ exports.updatePersonalInformation = async (req, res) => {
           message: "❗️This username is already taken. Please try another one.",
         });
       }
+      const isFirstUpdate =
+        user.createdAt.getTime() === user.updatedAt.getTime();
 
-      // ตรวจสอบระยะเวลาการเปลี่ยน username
-      const diffTime = new Date() - new Date(user.updatedAt);
-      const diffDays = diffTime / (1000 * 60 * 60 * 24);
+      if (!isFirstUpdate) {
+        const diffTime = new Date() - new Date(user.updatedAt);
+        const diffDays = diffTime / (1000 * 60 * 60 * 24);
 
-      if (diffDays < 14) {
-        return res.status(400).json({
-          message: `❗️You can update your username again in ${Math.ceil(
-            14 - diffDays
-          )} days.`,
-        });
+        if (diffDays < 14) {
+          return res.status(400).json({
+            message: `❗️You can update your username again in ${Math.ceil(
+              14 - diffDays
+            )} days.`,
+          });
+        }
       }
+      // ตรวจสอบระยะเวลาการเปลี่ยน username
     }
 
     // อัปเดตข้อมูลในโมเดล User
@@ -125,10 +130,10 @@ exports.updatePersonalInformation = async (req, res) => {
     const userProfile = await UserProfile.findOne({ where: { userId } });
     if (userProfile) {
       // ถ้ามีอยู่แล้วให้ update bio
-      await userProfile.update({ bio });
+      await userProfile.update({ bio, profilePic, backgroundImage });
     } else {
       // ถ้ายังไม่มี profile ก็อาจจะสร้างใหม่
-      await UserProfile.create({ userId, bio });
+      await UserProfile.create({ userId, bio, profilePic, backgroundImage });
     }
 
     res

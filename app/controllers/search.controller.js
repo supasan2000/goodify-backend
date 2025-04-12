@@ -105,6 +105,7 @@ exports.search = async (req, res) => {
       where: {
         [Op.and]: [
           { content: { [Op.like]: `%${query}%` } },
+          { isHidden: { [Op.ne]: 1 } },
           ...(blockedIds.length
             ? [{ userId: { [Op.notIn]: blockedIds } }]
             : []),
