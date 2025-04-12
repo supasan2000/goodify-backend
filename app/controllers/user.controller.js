@@ -110,7 +110,7 @@ exports.getBlockedUsers = async (req, res) => {
             {
               model: User,
               as: "blockedUser",
-              attributes: ["userId", "username"], // เอาแค่ field ที่อยู่ใน User table
+              attributes: ["userId", "username", "firstName", "lastName"], // เอาแค่ field ที่อยู่ใน User table
               include: [
                 {
                   model: UserProfile, // Join ไป UserProfile
@@ -168,7 +168,7 @@ exports.getMutedUsers = async (req, res) => {
             {
               model: User, // ให้ join กับตาราง User
               as: "mutedUser", // alias สำหรับ muted user (ต้องสอดคล้องกับ Model)
-              attributes: ["userId", "username"],
+              attributes: ["userId", "username", "firstName", "lastName"],
               include: [
                 {
                   model: UserProfile,

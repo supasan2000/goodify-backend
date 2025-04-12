@@ -41,4 +41,10 @@ router.get(
   commentController.getAllReportedComments
 );
 
+router.delete(
+  "/api/comments/:commentId",
+  authenticate,
+  commentController.deleteComment
+);
+
 module.exports = router;

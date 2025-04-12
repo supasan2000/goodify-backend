@@ -8,6 +8,7 @@ const {
   Post,
   CommentShare,
   CommentBookmark,
+  ReportedComments,
 } = require("../models");
 const Media = require("../models/Media");
 const cloudinary = require("../configs/cloudinary");
@@ -200,6 +201,11 @@ exports.getCommentById = async (req, res) => {
           as: "commentShares",
           attributes: ["userId"],
         },
+        {
+          model: Post,
+          as: "post", // ตรวจสอบให้แน่ใจว่าการเชื่อมโยง (association) ใน Comment กับ Post นั้นใช้ alias นี้
+          attributes: ["isCommentingEnabled"],
+        },
       ],
     });
 
@@ -214,6 +220,9 @@ exports.getCommentById = async (req, res) => {
         ? comment.commentBookmarks.length
         : 0,
       shareCount: comment.commentShares ? comment.commentShares.length : 0,
+      isCommentingEnabled: comment.post
+        ? comment.post.isCommentingEnabled
+        : null,
     };
 
     res.status(200).json(formattedComment);
@@ -542,6 +551,35 @@ exports.getAllReportedComments = async (req, res) => {
 
     res.status(200).json(reports);
   } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+exports.deleteComment = async (req, res) => {
+  try {
+    const { commentId } = req.params;
+    // สมมุติว่า req.user.userId มีข้อมูลของผู้ใช้งานปัจจุบันที่ได้ถูกแนบโดย middleware
+    const currentUserId = req.user.userId;
+
+    // ค้นหาคอมเมนต์
+    const comment = await Comment.findByPk(commentId);
+    if (!comment) {
+      return res.status(404).json({ message: "Comment not found" });
+    }
+
+    // ตรวจสอบว่า user ที่ร้องขอเป็นเจ้าของคอมเมนต์
+    // if (comment.userId !== currentUserId) {
+    //   return res
+    //     .status(403)
+    //     .json({ message: "You are not authorized to delete this comment." });
+    // }
+
+    // หากผ่านการตรวจสอบแล้ว ให้ลบคอมเมนต์ออกจากฐานข้อมูล
+    await comment.destroy();
+
+    res.status(200).json({ message: "Comment deleted successfully" });
+  } catch (error) {
+    console.error(error);
     res.status(500).json({ error: error.message });
   }
 };
