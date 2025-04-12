@@ -14,6 +14,7 @@ const userSettingRoutes = require("./app/routes/userSetting.routes");
 const searchRoutes = require("./app/routes/search.routes");
 const fcmRoutes = require("./app/routes/fcm.routes");
 const adminRoutes = require("./app/routes/admin.routes");
+const blockedKeywordRoutes = require("./app/routes/blockedKeyword.routes");
 const passport = require("./app/configs/passport");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
@@ -88,6 +89,7 @@ app.use(fcmRoutes);
 app.use(userSettingRoutes);
 app.use(searchRoutes);
 app.use(adminRoutes);
+app.use(blockedKeywordRoutes);
 
 setupCronJobs();
 

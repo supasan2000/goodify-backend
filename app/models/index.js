@@ -20,6 +20,17 @@ const UserSetting = require("./UserSetting");
 const Bestie = require("./Bestie");
 const Media = require("./Media");
 const ReportedComments = require("./ReportedComments");
+const BlockedKeyword = require("./BlockedKeyword");
+
+// User สามารถมี BlockedKeyword ได้หลายคำ
+User.hasMany(BlockedKeyword, {
+  foreignKey: "userId",
+  as: "blockedKeywords",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+
+BlockedKeyword.belongsTo(User, { foreignKey: "userId", as: "user" });
 
 // User และ Post Relationship
 User.hasMany(Post, {
@@ -325,4 +336,5 @@ module.exports = {
   UserSetting,
   Bestie,
   Media,
+  BlockedKeyword,
 };
