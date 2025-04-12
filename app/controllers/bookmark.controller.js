@@ -1,4 +1,17 @@
-const { Bookmark, CommentBookmark } = require("../models");
+const {
+  Bookmark,
+  Post,
+  Media,
+  User,
+  UserProfile,
+  PostLike,
+  Comment,
+  Share,
+  CommentBookmark,
+  CommentShare,
+  CommentMedia,
+  CommentLike,
+} = require("../models");
 
 exports.toggleBookmark = async (req, res) => {
   try {
@@ -61,5 +74,77 @@ exports.toggleCommentBookmark = async (req, res) => {
   } catch (error) {
     console.error("Error toggling comment bookmark:", error);
     return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+exports.getBookmarksByUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const commentBookmarks = await CommentBookmark.findAll({
+      where: { userId },
+      include: [
+        {
+          model: Comment,
+          as: "bookmarkedComment",
+          include: [
+            {
+              model: User,
+              as: "user",
+              attributes: ["userId", "username", "firstName", "lastName"],
+              include: [
+                {
+                  model: UserProfile,
+                  as: "profile",
+                  attributes: ["profilePic"],
+                },
+              ],
+            },
+            {
+              model: CommentMedia,
+              as: "media",
+              attributes: ["mediaUrl", "mediaType"],
+            },
+            {
+              model: CommentLike,
+              as: "likesList",
+              attributes: ["userId"],
+            },
+            {
+              model: CommentShare,
+              as: "commentShares",
+              attributes: ["userId"],
+            },
+            {
+              model: CommentBookmark,
+              as: "commentBookmarks",
+              attributes: ["userId"],
+            },
+            {
+              model: Post,
+              as: "post",
+              attributes: ["postId", "isCommentingEnabled"], // ดึง postId ต้นทางด้วย
+            },
+          ],
+        },
+      ],
+    });
+
+    const formatted = commentBookmarks.map((bookmark) => {
+      const comment = bookmark.bookmarkedComment;
+      return {
+        ...comment.toJSON(),
+        commentsCount: comment.replies?.length || 0,
+        bookmarkCount: comment.commentBookmarks?.length || 0,
+        likeCount: comment.likesList?.length || 0,
+        shareCount: comment.commentShares?.length || 0,
+        isCommentingEnabled: comment.post?.isCommentingEnabled || true,
+      };
+    });
+
+    res.status(200).json(formatted);
+  } catch (error) {
+    console.error("Error fetching comment bookmarks:", error);
+    res.status(500).json({ error: error.message });
   }
 };

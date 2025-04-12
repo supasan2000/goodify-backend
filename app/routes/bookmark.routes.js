@@ -9,4 +9,9 @@ router.post(
   bookmarkController.toggleCommentBookmark
 );
 
+router.get(
+  "/api/bookmarks/comments/:userId",
+  bookmarkController.getBookmarksByUser
+);
+
 module.exports = router;
