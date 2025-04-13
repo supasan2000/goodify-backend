@@ -31,4 +31,10 @@ router.put(
   userProfileController.updatePrivacy
 );
 
+router.post(
+  "/api/users/:userId/report",
+  authenticate,
+  userProfileController.reportProfile
+);
+
 module.exports = router;

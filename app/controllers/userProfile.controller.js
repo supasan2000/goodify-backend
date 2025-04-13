@@ -4,6 +4,7 @@ const {
   BlockedUsers,
   MutedUsers,
   Follow,
+  ReportedProfiles,
 } = require("../models");
 const bcrypt = require("bcrypt");
 
@@ -195,6 +196,45 @@ exports.updatePrivacy = async (req, res) => {
       .json({ message: "Privacy setting updated", isPrivate: user.isPrivate });
   } catch (err) {
     console.error(err);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.reportProfile = async (req, res) => {
+  try {
+    const { userId } = req.params; // คนที่ถูกรีพอร์ต
+    const reporterId = req.user.userId; // คนรีพอร์ต
+    const { reason } = req.body;
+
+    // เช็คว่า user นี้มีจริงไหม
+    const user = await User.findOne({ where: { userId } });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // เช็คว่ามีการรีพอร์ตไปแล้วหรือยัง (จะให้ report ซ้ำได้ก็ได้ ขึ้นอยู่กับโจทย์)
+    const isReported = await ReportedProfiles.findOne({
+      where: {
+        reportedBy: reporterId,
+        reportedUserId: userId,
+      },
+    });
+
+    if (isReported) {
+      return res
+        .status(400)
+        .json({ message: "You have already reported this user." });
+    }
+
+    // สร้างการรีพอร์ตใหม่
+    await ReportedProfiles.create({
+      reportedBy: reporterId,
+      reportedUserId: userId,
+      reason,
+    });
+
+    return res.status(201).json({ message: "Profile reported successfully." });
+  } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 };

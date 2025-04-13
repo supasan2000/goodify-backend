@@ -49,4 +49,22 @@ router.get(
   userController.getMutedUsers
 );
 
+router.post(
+  "/api/users/:bestieId/bestie",
+  authenticate,
+  userController.addBestie
+);
+
+router.delete(
+  "/api/users/:bestieId/bestie",
+  authenticate,
+  userController.removeBestie
+);
+
+router.get(
+  "/api/users/:userId/besties",
+  authenticate,
+  userController.getBestiesByUser
+);
+
 module.exports = router;

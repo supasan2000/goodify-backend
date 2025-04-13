@@ -8,7 +8,7 @@ const sendEmail = require("../utils/emailService");
 const UserSession = require("../models/UserSession");
 const UserProfile = require("../models/UserProfile");
 const Follow = require("../models/Follow");
-const { BlockedUsers, MutedUsers, FcmToken } = require("../models");
+const { BlockedUsers, MutedUsers, FcmToken, Bestie } = require("../models");
 
 const isProduction =
   process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
@@ -60,6 +60,11 @@ exports.getMe = async (req, res) => {
       attributes: ["followerId"],
     });
 
+    const bestiesRaw = await Bestie.findAll({
+      where: { userId: userId }, // user ที่เรา add bestie
+      attributes: ["bestieId"],
+    });
+
     const userData = {
       userId: user.userId,
       email: user.email,
@@ -86,6 +91,7 @@ exports.getMe = async (req, res) => {
       mutedUsers: user.mutedUsers
         ? user.mutedUsers.map((m) => m.mutedUserId)
         : [],
+      besties: bestiesRaw.map((b) => b.bestieId) || [],
     };
 
     res.status(200).json(userData);
@@ -237,6 +243,11 @@ exports.login = async (req, res) => {
       ],
     });
 
+    const bestiesRaw = await Bestie.findAll({
+      where: { userId: userWithAssociations.userId }, // คนที่เรา add bestie ไว้
+      attributes: ["bestieId"],
+    });
+
     if (!userWithAssociations) {
       return res.status(404).json({ message: "User not found." });
     }
@@ -309,6 +320,7 @@ exports.login = async (req, res) => {
         userWithAssociations.blockedUsers?.map((b) => b.blockedUserId) || [],
       mutedUsers:
         userWithAssociations.mutedUsers?.map((m) => m.mutedUserId) || [],
+      besties: bestiesRaw.map((b) => b.bestieId) || [],
     };
 
     res.status(200).json({
@@ -338,6 +350,9 @@ exports.forgotPassword = async (req, res) => {
 
     const resetToken = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 3600 * 1000);
+
+    //Check ก่อน
+    await ResetPasswordRequest.destroy({ where: { userId: user.userId } });
 
     await ResetPasswordRequest.create({
       userId: user.userId,
@@ -516,6 +531,11 @@ exports.googleCallback = async (req, res) => {
       attributes: ["followerId"],
     });
 
+    const bestiesRaw = await Bestie.findAll({
+      where: { userId: user.userId }, // คนที่เรา add bestie ไว้
+      attributes: ["bestieId"],
+    });
+
     // สร้าง access token และ refresh token
     const accessToken = jwt.sign(
       { userId: user.userId, role: user.role },
@@ -571,6 +591,7 @@ exports.googleCallback = async (req, res) => {
       requestedByOthers: incomingRaw.map((f) => f.followerId),
       blockedUsers: blockedUsersRaw.map((b) => b.blockedUserId) || [],
       mutedUsers: mutedUsersRaw.map((m) => m.mutedUserId) || [],
+      besties: bestiesRaw.map((b) => b.bestieId) || [],
     };
 
     const queryParams = new URLSearchParams({
@@ -632,6 +653,10 @@ exports.facebookCallback = async (req, res) => {
       where: { userId: user.userId },
       attributes: ["mutedUserId"],
     });
+    const bestiesRaw = await Bestie.findAll({
+      where: { userId: user.userId }, // คนที่เรา add bestie ไว้
+      attributes: ["bestieId"],
+    });
 
     const userData = {
       userId: user.userId,
@@ -644,6 +669,7 @@ exports.facebookCallback = async (req, res) => {
       profile: userProfile,
       blockedUsers: blockedUsersRaw.map((b) => b.blockedUserId) || [],
       mutedUsers: mutedUsersRaw.map((m) => m.mutedUserId) || [],
+      besties: bestiesRaw.map((b) => b.bestieId) || [],
     };
 
     const queryParams = new URLSearchParams({

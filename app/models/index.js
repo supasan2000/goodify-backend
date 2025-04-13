@@ -21,6 +21,23 @@ const Bestie = require("./Bestie");
 const Media = require("./Media");
 const ReportedComments = require("./ReportedComments");
 const BlockedKeyword = require("./BlockedKeyword");
+const ReportedProfiles = require("./ReportedProfiles");
+
+// Reported Profiles Relationship
+User.hasMany(ReportedProfiles, {
+  foreignKey: "reportedBy",
+  as: "reportedProfiles",
+});
+ReportedProfiles.belongsTo(User, { foreignKey: "reportedBy", as: "reporter" });
+
+User.hasMany(ReportedProfiles, {
+  foreignKey: "reportedUserId",
+  as: "profileReports",
+});
+ReportedProfiles.belongsTo(User, {
+  foreignKey: "reportedUserId",
+  as: "reportedUser",
+});
 
 // User สามารถมี BlockedKeyword ได้หลายคำ
 User.hasMany(BlockedKeyword, {
@@ -289,11 +306,25 @@ UserSetting.belongsTo(User, { foreignKey: "userId", as: "user" });
 // สมมติว่าผู้ใช้สามารถมี besties ได้หลายคน
 User.belongsToMany(User, {
   through: Bestie,
-  as: "besties",
+  as: "besties", // ดึง user.besties = [id, id, id]
   foreignKey: "userId",
   otherKey: "bestieId",
   onDelete: "CASCADE",
   hooks: true,
+});
+
+// User has many Bestie record (relationship table)
+User.hasMany(Bestie, {
+  foreignKey: "userId",
+  as: "bestieList", // ชื่อใหม่ เอาไว้ join include ใน controller
+  onDelete: "CASCADE",
+  hooks: true,
+});
+
+// Bestie belongsTo User
+Bestie.belongsTo(User, {
+  foreignKey: "bestieId",
+  as: "bestieUser", // join ไปตาราง User
 });
 
 //Media
@@ -324,6 +355,7 @@ module.exports = {
   MutedUsers,
   BlockedUsers,
   PostLike,
+  ReportedProfiles,
   Bookmark,
   Comment,
   CommentMedia,

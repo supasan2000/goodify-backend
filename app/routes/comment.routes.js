@@ -47,4 +47,10 @@ router.delete(
   commentController.deleteComment
 );
 
+router.put(
+  "/api/posts/:postId/comments/:commentId",
+  authenticate,
+  commentController.updateComment
+);
+
 module.exports = router;

@@ -1,4 +1,4 @@
-const { UserProfile, Notification } = require("../models");
+const { UserProfile, Notification, Bestie } = require("../models");
 const Follow = require("../models/Follow");
 const User = require("../models/User");
 const { createNotification } = require("./notification.controller");
@@ -58,6 +58,11 @@ exports.unfollowUser = async (req, res) => {
     const { followingId } = req.params;
 
     await Follow.destroy({ where: { followerId, followingId } });
+
+    await Bestie.destroy({
+      where: { userId: followerId, bestieId: followingId },
+    });
+
     res.status(200).json({ message: "Unfollowed successfully." });
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -1,9 +1,57 @@
 const MutedUsers = require("../models/MutedUsers");
 const BlockedUsers = require("../models/BlockedUsers");
-const Follow = require("../models/Follow");
-const User = require("../models/User");
 const UserProfile = require("../models/UserProfile");
 const { Op, Sequelize } = require("sequelize");
+const { Bestie, Follow, User } = require("../models");
+
+exports.addBestie = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const bestieId = req.params.bestieId;
+
+    // เช็คว่าคนนี้เป็น follower เราหรือยัง
+    const isFollower = await Follow.findOne({
+      where: {
+        followerId: bestieId,
+        followingId: userId,
+        isApproved: true, // กรณี private follow
+      },
+    });
+
+    if (!isFollower) {
+      return res.status(400).json({
+        message: "You can only add users who follow you as bestie.",
+      });
+    }
+
+    await Bestie.create({
+      userId,
+      bestieId,
+    });
+
+    return res.status(201).json({ message: "Bestie added successfully." });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.removeBestie = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const bestieId = req.params.bestieId;
+
+    await Bestie.destroy({
+      where: {
+        userId,
+        bestieId,
+      },
+    });
+
+    return res.status(200).json({ message: "Bestie removed successfully." });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
 
 exports.muteUser = async (req, res) => {
   try {
@@ -96,7 +144,6 @@ exports.unblockUser = async (req, res) => {
   }
 };
 
-// controllers/user.controller.js
 exports.getBlockedUsers = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -190,6 +237,46 @@ exports.getMutedUsers = async (req, res) => {
     const mutedUsers = user.mutedUsers.map((m) => m.mutedUser);
 
     res.status(200).json(mutedUsers);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getBestiesByUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const user = await User.findByPk(userId, {
+      include: [
+        {
+          model: Bestie,
+          as: "bestieList", // ชื่อที่เราสร้าง hasMany
+          include: [
+            {
+              model: User,
+              as: "bestieUser", // ดึง user ข้อมูล bestie
+              attributes: ["userId", "username", "firstName", "lastName"],
+              include: [
+                {
+                  model: UserProfile,
+                  as: "profile",
+                  attributes: ["profilePic", "bio"],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // map ให้เหลือแค่ user ที่เรา add bestie ไว้
+    const bestieUsers = user.bestieList.map((b) => b.bestieUser);
+
+    res.status(200).json(bestieUsers);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

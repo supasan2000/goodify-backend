@@ -583,3 +583,20 @@ exports.deleteComment = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+
+exports.updateComment = async (req, res) => {
+  try {
+    const { commentId } = req.params;
+    const { content } = req.body;
+
+    const comment = await Comment.findByPk(commentId);
+    if (!comment) return res.status(404).json({ message: "Comment not found" });
+
+    comment.content = content;
+    await comment.save();
+
+    res.status(200).json({ message: "Comment updated successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
