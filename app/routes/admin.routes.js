@@ -18,4 +18,18 @@ router.get(
   adminController.getUserDetails
 );
 
+router.put(
+  "/api/admin/users/:userId/ban",
+  authenticate,
+  isAdmin,
+  adminController.banUser
+);
+
+router.put(
+  "/api/admin/users/:userId/delete",
+  authenticate,
+  isAdmin,
+  adminController.deleteUser
+);
+
 module.exports = router;

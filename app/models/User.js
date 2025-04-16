@@ -77,6 +77,14 @@ const User = sequelize.define(
       allowNull: false,
       defaultValue: true,
     },
+    deactivatedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    deactiveReason: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
     updatedAt: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
@@ -91,6 +99,10 @@ const User = sequelize.define(
     },
     bannedAt: {
       type: DataTypes.DATE,
+      allowNull: true,
+    },
+    banDuration: {
+      type: DataTypes.INTEGER,
       allowNull: true,
     },
   },

@@ -252,6 +252,16 @@ exports.login = async (req, res) => {
       return res.status(404).json({ message: "User not found." });
     }
 
+    if (userWithAssociations.isBanned) {
+      return res.status(403).json({
+        isBanned: true,
+        message: "Your account has been banned.",
+        banReason: userWithAssociations.banReason,
+        bannedAt: userWithAssociations.bannedAt,
+        banDuration: userWithAssociations.banDuration,
+      });
+    }
+
     // ตรวจสอบรหัสผ่าน
     const isPasswordValid = await bcrypt.compare(
       password,
@@ -431,13 +441,13 @@ exports.refresh = async (req, res) => {
         }
 
         const newAccessToken = jwt.sign(
-          { userId: decoded.userId },
+          { userId: decoded.userId, role: decoded.role },
           process.env.JWT_SECRET,
           { expiresIn: "1h" }
         );
 
         const newRefreshToken = jwt.sign(
-          { userId: decoded.userId },
+          { userId: decoded.userId, role: decoded.role },
           process.env.REFRESH_TOKEN_SECRET,
           { expiresIn: "7d" }
         );
@@ -504,6 +514,16 @@ exports.logout = async (req, res) => {
 exports.googleCallback = async (req, res) => {
   try {
     const user = req.user;
+
+    if (user.isBanned) {
+      return res.status(403).json({
+        isBanned: true,
+        message: "Your account has been banned.",
+        banReason: user.banReason,
+        bannedAt: user.bannedAt,
+        banDuration: user.banDuration,
+      });
+    }
 
     // ดึงข้อมูลโปรไฟล์พร้อม association blockedUsers และ mutedUsers
     const userProfile = await UserProfile.findOne({
@@ -610,6 +630,16 @@ exports.googleCallback = async (req, res) => {
 exports.facebookCallback = async (req, res) => {
   try {
     const user = req.user;
+
+    if (user.isBanned) {
+      return res.status(403).json({
+        isBanned: true,
+        message: "Your account has been banned.",
+        banReason: user.banReason,
+        bannedAt: user.bannedAt,
+        banDuration: user.banDuration,
+      });
+    }
 
     const userProfile = await UserProfile.findOne({
       where: { userId: user.userId },

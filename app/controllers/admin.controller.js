@@ -113,3 +113,52 @@ exports.getUserDetails = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.deleteUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { reason } = req.body;
+
+    const user = await User.findByPk(userId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    user.isActive = false;
+    user.deactivatedAt = new Date();
+    user.deactiveReason = reason; // เก็บเหตุผลที่ลบไว้ด้วยก็ได้
+    await user.save();
+
+    res.status(200).json({ message: "User marked for deletion." });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.banUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { reason, duration } = req.body;
+
+    const user = await User.findByPk(userId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    let days;
+    if (duration === "permanent") {
+      days = 365 * 100; // 100 ปี
+    } else if (duration.includes("day")) {
+      days = parseInt(duration);
+    } else {
+      return res.status(400).json({ message: "Invalid duration" });
+    }
+
+    user.isBanned = true;
+    user.banReason = reason || "Violation of terms";
+    user.bannedAt = new Date();
+    user.banDuration = days;
+
+    await user.save();
+
+    res.status(200).json({ message: `User banned for ${duration}`, user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
