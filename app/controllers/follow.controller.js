@@ -124,3 +124,103 @@ exports.rejectFollow = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.getFollowersByUserId = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const followers = await Follow.findAll({
+      where: {
+        followingId: userId,
+        isApproved: true,
+      },
+      include: [
+        {
+          model: User,
+          as: "follower",
+          attributes: ["userId", "username", "firstName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["bio", "profilePic"],
+            },
+            {
+              model: Follow,
+              as: "followingList",
+              attributes: ["followingId", "isApproved"],
+              where: { isApproved: true },
+              required: false,
+            },
+          ],
+        },
+      ],
+    });
+
+    const formatted = followers.map((f) => ({
+      userId: f.follower.userId,
+      username: f.follower.username,
+      firstName: f.follower.firstName,
+      bio: f.follower.profile?.bio || "",
+      profilePic: f.follower.profile?.profilePic || "",
+      usersFollowing: f.follower.followingList.map((fl) => ({
+        userId: fl.followingId,
+      })),
+    }));
+
+    res.status(200).json(formatted);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getFollowingByUserId = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const following = await Follow.findAll({
+      where: {
+        followerId: userId,
+        isApproved: true,
+      },
+      include: [
+        {
+          model: User,
+          as: "following",
+          attributes: ["userId", "username", "firstName"],
+          include: [
+            {
+              model: UserProfile,
+              as: "profile",
+              attributes: ["bio", "profilePic"],
+            },
+            {
+              model: Follow,
+              as: "followingList",
+              attributes: ["followingId", "isApproved"],
+              required: false,
+              where: { isApproved: true },
+            },
+          ],
+        },
+      ],
+    });
+
+    const formatted = following.map((f) => ({
+      userId: f.following.userId,
+      username: f.following.username,
+      firstName: f.following.firstName,
+      bio: f.following.profile?.bio || "",
+      profilePic: f.following.profile?.profilePic || "",
+      usersFollowing: f.following.followingList.map((fl) => ({
+        userId: fl.followingId,
+        isApproved: fl.isApproved,
+      })),
+    }));
+
+    res.status(200).json(formatted);
+  } catch (err) {
+    console.error("Error in getFollowingByUserId:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
