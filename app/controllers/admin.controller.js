@@ -45,7 +45,13 @@ exports.getUserDetails = async (req, res) => {
         {
           model: Post,
           as: "posts",
-          attributes: ["postId"],
+          attributes: [
+            "postId",
+            "content",
+            "visibility",
+            "createdAt",
+            "userId",
+          ],
           include: [
             { model: ReportedPosts, as: "reports", attributes: ["reportId"] },
           ],
