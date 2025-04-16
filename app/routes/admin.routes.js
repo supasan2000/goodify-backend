@@ -11,4 +11,11 @@ router.get(
   adminController.getAllUsers
 );
 
+router.get(
+  "/api/admin/users/:userId/details",
+  authenticate,
+  isAdmin,
+  adminController.getUserDetails
+);
+
 module.exports = router;
