@@ -17,11 +17,11 @@ const UserProfile = sequelize.define("UserProfile", {
     allowNull: true,
   },
   profilePic: {
-    type: DataTypes.STRING,
+    type: DataTypes.TEXT("long"),
     allowNull: true,
   },
   backgroundImage: {
-    type: DataTypes.STRING,
+    type: DataTypes.TEXT("long"),
     allowNull: true,
   },
   isPrivate: {
