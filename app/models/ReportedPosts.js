@@ -9,6 +9,14 @@ const ReportedPosts = sequelize.define(
       primaryKey: true,
       autoIncrement: true,
     },
+    reportedUserId: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "Users",
+        key: "userId",
+      },
+    },
     postId: {
       type: DataTypes.INTEGER,
       allowNull: false,

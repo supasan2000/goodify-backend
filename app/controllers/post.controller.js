@@ -594,6 +594,7 @@ exports.reportPost = async (req, res) => {
     const { reason } = req.body;
     const { postId } = req.params;
     const { userId } = req.body;
+    const { reportedId } = req.body;
 
     const existingReport = await ReportedPosts.findOne({
       where: { postId, reportedBy: userId },
@@ -607,6 +608,7 @@ exports.reportPost = async (req, res) => {
     const report = await ReportedPosts.create({
       postId,
       reportedBy: userId,
+      reportedUserId: reportedId,
       reason,
     });
     res.status(201).json({ message: "Post reported successfully", report });

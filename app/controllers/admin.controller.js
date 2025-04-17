@@ -53,8 +53,10 @@ exports.getAllPosts = async (req, res) => {
       ],
     });
 
+    const totalPosts = posts.length;
+
     res.status(200).json({
-      totalPosts: count,
+      totalPosts,
       totalPages: Math.ceil(count / limit),
       currentPage: page,
       posts,
@@ -83,8 +85,9 @@ exports.getAllComments = async (req, res) => {
       ],
     });
 
+    totalComments = comments.length;
     res.status(200).json({
-      totalComments: count,
+      totalComments: totalComments,
       totalPages: Math.ceil(count / limit),
       currentPage: page,
       comments,
@@ -107,24 +110,46 @@ exports.getAllReports = async (req, res) => {
         ReportedProfiles.findAll(),
       ]);
 
-    const taggedPosts = reportedPosts.map((report) => ({
-      type: "post",
-      ...report.toJSON(),
-    }));
+    const groupedPosts = reportedPosts.reduce((acc, report) => {
+      const postId = report.postId;
+      if (!acc[postId]) {
+        acc[postId] = { type: "Post", postId, count: 0, reports: [] };
+      }
+      acc[postId].count += 1;
+      acc[postId].reports.push(report.toJSON());
+      return acc;
+    }, {});
 
-    const taggedComments = reportedComments.map((report) => ({
-      type: "comment",
-      ...report.toJSON(),
-    }));
+    const groupedComments = reportedComments.reduce((acc, report) => {
+      const commentId = report.commentId;
+      if (!acc[commentId]) {
+        acc[commentId] = { type: "Comment", commentId, count: 0, reports: [] };
+      }
+      acc[commentId].count += 1;
+      acc[commentId].reports.push(report.toJSON());
+      return acc;
+    }, {});
 
-    const taggedProfiles = reportedProfiles.map((report) => ({
-      type: "profile",
-      ...report.toJSON(),
-    }));
+    const groupedProfiles = reportedProfiles.reduce((acc, report) => {
+      const profileId = report.profileId;
+      if (!acc[profileId]) {
+        acc[profileId] = { type: "Profile", profileId, count: 0, reports: [] };
+      }
+      acc[profileId].count += 1;
+      acc[profileId].reports.push(report.toJSON());
+      return acc;
+    }, {});
 
-    const allReports = [...taggedPosts, ...taggedComments, ...taggedProfiles];
+    const allReports = [
+      ...Object.values(groupedPosts),
+      ...Object.values(groupedComments),
+      ...Object.values(groupedProfiles),
+    ];
 
-    allReports.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    allReports.sort(
+      (a, b) =>
+        new Date(b.reports[0].createdAt) - new Date(a.reports[0].createdAt)
+    );
 
     const paginatedReports = allReports.slice(offset, offset + limit);
 
@@ -158,7 +183,11 @@ exports.getUserDetails = async (req, res) => {
             "userId",
           ],
           include: [
-            { model: ReportedPosts, as: "reports", attributes: ["reportId"] },
+            {
+              model: ReportedPosts,
+              as: "reports",
+              attributes: ["reportId", "reason", "createdAt", "reportedBy"],
+            },
           ],
         },
         {
@@ -169,14 +198,9 @@ exports.getUserDetails = async (req, res) => {
             {
               model: ReportedComments,
               as: "reports",
-              attributes: ["reportId"],
+              attributes: ["reportId", "reason", "createdAt", "reportedBy"],
             },
           ],
-        },
-        {
-          model: ReportedProfiles,
-          as: "profileReports",
-          attributes: ["reportId"],
         },
         {
           model: Follow,
@@ -195,15 +219,32 @@ exports.getUserDetails = async (req, res) => {
       ],
     });
 
-    const postReportCount = user.posts?.reduce(
-      (acc, p) => acc + (p.reports?.length || 0),
-      0
-    );
-    const commentReportCount = user.comments?.reduce(
-      (acc, c) => acc + (c.reports?.length || 0),
-      0
-    );
-    const profileReportCount = user.profileReports?.length || 0;
+    const reportedProfiles = await ReportedProfiles.findAll({
+      where: { reportedUserId: userId },
+    });
+
+    const reportedPosts = await ReportedPosts.findAll({
+      where: { reportedUserId: userId },
+    });
+
+    const reportedComments = await ReportedComments.findAll({
+      where: { reportedUserId: userId },
+    });
+
+    const reports = [
+      ...reportedProfiles.map((r) => ({
+        ...r.toJSON(),
+        type: "Profile",
+      })),
+      ...reportedPosts.map((r) => ({
+        ...r.toJSON(),
+        type: "Post",
+      })),
+      ...reportedComments.map((r) => ({
+        ...r.toJSON(),
+        type: "Comment",
+      })),
+    ];
 
     res.status(200).json({
       userId: user.userId,
@@ -211,16 +252,16 @@ exports.getUserDetails = async (req, res) => {
       email: user.email,
       isBanned: user.isBanned,
       banReason: user.banReason,
+      bannedDuration: user.banDuration,
       profile: user.profile,
       posts: user.posts,
       comments: user.comments,
-      reportedPostCount: postReportCount,
-      reportedCommentCount: commentReportCount,
-      reportedProfileCount: profileReportCount,
       following: user.followingList?.map((f) => f.followingId) || [],
       followers: user.followersList?.map((f) => f.followerId) || [],
+      reports,
     });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: err.message });
   }
 };

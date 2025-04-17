@@ -9,6 +9,14 @@ const ReportedComments = sequelize.define(
       primaryKey: true,
       autoIncrement: true,
     },
+    reportedUserId: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "Users",
+        key: "userId",
+      },
+    },
     commentId: {
       type: DataTypes.INTEGER,
       allowNull: false,

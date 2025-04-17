@@ -110,6 +110,14 @@ BlockedUsers.belongsTo(User, {
 // Reported Posts Relationship
 User.hasMany(ReportedPosts, { foreignKey: "reportedBy", as: "reportedPosts" });
 ReportedPosts.belongsTo(User, { foreignKey: "reportedBy", as: "reporter" });
+User.hasMany(ReportedPosts, {
+  foreignKey: "reportedUserId",
+  as: "postsReports",
+});
+ReportedPosts.belongsTo(User, {
+  foreignKey: "reportedUserId",
+  as: "reportedUser",
+});
 Post.hasMany(ReportedPosts, { foreignKey: "postId", as: "reports" });
 ReportedPosts.belongsTo(Post, { foreignKey: "postId", as: "reportedPost" });
 
@@ -337,7 +345,14 @@ User.hasMany(ReportedComments, {
   as: "reportedComments",
 });
 ReportedComments.belongsTo(User, { foreignKey: "reportedBy", as: "reporter" });
-
+User.hasMany(ReportedComments, {
+  foreignKey: "reportedUserId",
+  as: "commentsReports",
+});
+ReportedComments.belongsTo(User, {
+  foreignKey: "reportedUserId",
+  as: "reportedUser",
+});
 Comment.hasMany(ReportedComments, { foreignKey: "commentId", as: "reports" });
 ReportedComments.belongsTo(Comment, {
   foreignKey: "commentId",

@@ -506,7 +506,7 @@ exports.fetchReplies = async (req, res) => {
 exports.createReportedComment = async (req, res) => {
   try {
     const { commentId } = req.params;
-    const { userId, reason } = req.body;
+    const { userId, reason, reportedId } = req.body;
 
     if (!reason) {
       return res.status(400).json({ message: "Reason is required" });
@@ -520,6 +520,7 @@ exports.createReportedComment = async (req, res) => {
     const report = await ReportedComments.create({
       commentId,
       reportedBy: userId,
+      reportedUserId: reportedId,
       reason,
     });
 
