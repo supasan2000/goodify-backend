@@ -34,6 +34,111 @@ exports.getAllUsers = async (req, res) => {
   }
 };
 
+exports.getAllPosts = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const offset = (page - 1) * limit;
+
+    const { count, rows: posts } = await Post.findAndCountAll({
+      limit,
+      offset,
+      order: [["createdAt", "DESC"]],
+      include: [
+        {
+          model: ReportedPosts,
+          as: "reports",
+          attributes: ["reportId"],
+        },
+      ],
+    });
+
+    res.status(200).json({
+      totalPosts: count,
+      totalPages: Math.ceil(count / limit),
+      currentPage: page,
+      posts,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getAllComments = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const offset = (page - 1) * limit;
+
+    const { count, rows: comments } = await Comment.findAndCountAll({
+      limit,
+      offset,
+      order: [["createdAt", "DESC"]],
+      include: [
+        {
+          model: ReportedComments,
+          as: "reports",
+          attributes: ["reportId"],
+        },
+      ],
+    });
+
+    res.status(200).json({
+      totalComments: count,
+      totalPages: Math.ceil(count / limit),
+      currentPage: page,
+      comments,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getAllReports = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const offset = (page - 1) * limit;
+
+    const [reportedPosts, reportedComments, reportedProfiles] =
+      await Promise.all([
+        ReportedPosts.findAll(),
+        ReportedComments.findAll(),
+        ReportedProfiles.findAll(),
+      ]);
+
+    const taggedPosts = reportedPosts.map((report) => ({
+      type: "post",
+      ...report.toJSON(),
+    }));
+
+    const taggedComments = reportedComments.map((report) => ({
+      type: "comment",
+      ...report.toJSON(),
+    }));
+
+    const taggedProfiles = reportedProfiles.map((report) => ({
+      type: "profile",
+      ...report.toJSON(),
+    }));
+
+    const allReports = [...taggedPosts, ...taggedComments, ...taggedProfiles];
+
+    allReports.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    const paginatedReports = allReports.slice(offset, offset + limit);
+
+    res.status(200).json({
+      totalReports: allReports.length,
+      totalPages: Math.ceil(allReports.length / limit),
+      currentPage: page,
+      reports: paginatedReports,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 exports.getUserDetails = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -59,7 +164,7 @@ exports.getUserDetails = async (req, res) => {
         {
           model: Comment,
           as: "comments",
-          attributes: ["commentId"],
+          attributes: { exclude: ["likeCount"] },
           include: [
             {
               model: ReportedComments,

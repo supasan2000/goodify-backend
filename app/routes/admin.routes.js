@@ -12,6 +12,27 @@ router.get(
 );
 
 router.get(
+  "/api/admin/posts",
+  authenticate,
+  isAdmin,
+  adminController.getAllPosts
+);
+
+router.get(
+  "/api/admin/comments",
+  authenticate,
+  isAdmin,
+  adminController.getAllComments
+);
+
+router.get(
+  "/api/admin/reports",
+  authenticate,
+  isAdmin,
+  adminController.getAllReports
+);
+
+router.get(
   "/api/admin/users/:userId/details",
   authenticate,
   isAdmin,
@@ -32,4 +53,10 @@ router.put(
   adminController.deleteUser
 );
 
+// router.get(
+//   "/api/admin/users/:userId/reports",
+//   authenticate,
+//   isAdmin,
+//   adminController.getReportDetails
+// );
 module.exports = router;
