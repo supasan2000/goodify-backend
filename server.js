@@ -96,9 +96,9 @@ setupCronJobs();
 console.log(`✅ Loaded env file: ${envPath}`);
 
 sequelize
-  .sync({ force: true })
+  //.sync({ force: true })
   //.sync({ alter: true })
-  //.sync()
+  .sync()
   .then(() => {
     console.log("Database synced successfully!");
     app.listen(PORT, () => {
